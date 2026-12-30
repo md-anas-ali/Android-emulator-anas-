@@ -12,7 +12,9 @@ iframe{width:100%;height:80vh;border:2px solid var(--fg);border-radius:1.2rem;ma
 <h1>টেস্ট ফোন</h1>
 <p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
 <a class="btn" id="run" target="_blank" rel="noopener">এমুলেটর চালু করুন</a>
-<p>২. কয়েক মিনিট পর ওই run-এর পাতা থেকে লিংকটি কপি করে এখানে দিন।</p>
+<p>২. এই পেজে ফিরে আসুন। কয়েক মিনিট পর ফোনটি নিজে থেকেই দেখা যাবে।</p>
+<p id="s" role="status">খোঁজা হচ্ছে…</p>
+<p>না এলে লিংকটি হাতে বসান:</p>
 <input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
 <button id="go">ফোন দেখুন</button>
 <iframe id="f" title="এমুলেটর" hidden></iframe>
@@ -22,4 +24,14 @@ run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
 go.onclick=()=>{let x;try{x=new URL(u.value.trim())}catch{return alert('সঠিক লিংক দিন')}
 if(x.protocol!=='https:'||!x.hostname.endsWith('.trycloudflare.com'))return alert('trycloudflare.com লিংক দিন');
 f.src=x.href;f.hidden=false};
+let last=0,shown='';
+async function check(){
+if(document.hidden||Date.now()-last<30000)return;last=Date.now();
+try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/live`,{cache:'no-store'});
+if(!r.ok&&r.status!==404){s.textContent='এখন খোঁজা যাচ্ছে না, পরে আবার চেষ্টা হবে।';return}
+const [link,end]=r.ok?(await r.json()).body.trim().split(/\s+/):[];
+if(!link||Date.now()>end*1000){s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…';return}
+if(link!==shown){shown=u.value=link;go.onclick()}
+s.textContent='ফোন চালু আছে।'}catch{s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
+check();setInterval(check,70000);document.addEventListener('visibilitychange',check);
 </script></body></html>

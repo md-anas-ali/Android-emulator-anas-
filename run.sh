@@ -21,7 +21,15 @@ done
 FULL="$LINK/vnc.html?autoconnect=true&resize=scale"
 echo "::notice title=Emulator link::$FULL"
 echo "### [📱 এমুলেটর খুলুন]($FULL)" >> "$GITHUB_STEP_SUMMARY"
+# কন্ট্রোল পেজের জন্য লিংকটি "live" নামের Release-এ রাখা (লিংক ও শেষ হওয়ার সময়)
+drop_live() { gh release delete live --cleanup-tag -y >/dev/null 2>&1 || true; }
+drop_live
+trap drop_live EXIT
+gh release create live --latest=false --title "Live link" --notes "$FULL $(($(date +%s) + MINUTES * 60))" \
+  || echo "::warning::লিংকটি পেজে পাঠানো যায়নি, লগ থেকে কপি করুন"
+
 sleep $((MINUTES * 60))
+drop_live
 
 # টেস্টের ফলাফল Release-এ রাখা
 mkdir -p out
