@@ -9,6 +9,16 @@ fi
 # নিচে Back, Home, Recent বাটন দেখানো
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
 
+# ফোনের জানালা বড় করে বাঁ কোণে রাখা, যাতে ডানের বাটনগুলো পুরো দেখা যায়
+WIN=$(xdotool search --name '^Android Emulator' | head -1 || true)
+if [ -n "$WIN" ]; then
+  xdotool windowmove "$WIN" 0 0 windowsize "$WIN" 441 956 || true
+  sleep 3
+  xdotool windowmove "$WIN" 0 0 || true
+else
+  echo "::warning::এমুলেটরের জানালা পাওয়া যায়নি"
+fi
+
 x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpass >/dev/null 2>&1
 x11vnc -display :99 -rfbauth /tmp/vncpass -localhost -forever -shared -bg >/dev/null
 websockify --web /usr/share/novnc 6080 localhost:5900 >/tmp/ws.log 2>&1 &
@@ -33,9 +43,3 @@ gh release create live --latest=false --title "Live link" --notes "$FULL $(($(da
 
 sleep $((MINUTES * 60))
 drop_live
-
-# টেস্টের ফলাফল Release-এ রাখা
-mkdir -p out
-adb exec-out screencap -p > out/screen.png
-adb logcat -d '*:E' > out/errors.log
-gh release create "test-$GITHUB_RUN_ID" out/* --title "Test run $GITHUB_RUN_NUMBER" --notes "স্ক্রিনশট ও error log"
