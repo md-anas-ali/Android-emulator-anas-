@@ -17,7 +17,7 @@ iframe{width:100%;height:80vh;border:2px solid var(--fg);border-radius:1.2rem;ma
 <p>না এলে লিংকটি হাতে বসান:</p>
 <input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
 <button id="go">ফোন দেখুন</button>
-<iframe id="f" title="এমুলেটর" hidden></iframe>
+<iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
 </main><script>
 const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||owner+'.github.io';
 run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
