@@ -6,6 +6,9 @@ if [ -n "$TEST_URL" ]; then
   adb shell am start -a android.intent.action.VIEW -d "'$TEST_URL'" || true
 fi
 
+# নিচে Back, Home, Recent বাটন দেখানো
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+
 x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpass >/dev/null 2>&1
 x11vnc -display :99 -rfbauth /tmp/vncpass -localhost -forever -shared -bg >/dev/null
 websockify --web /usr/share/novnc 6080 localhost:5900 >/tmp/ws.log 2>&1 &

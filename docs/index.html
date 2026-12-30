@@ -7,7 +7,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Hind Siliguri"
 main{max-width:30rem;margin:auto;padding:2rem 1.25rem}
 a.btn,button{display:block;width:100%;box-sizing:border-box;padding:.8rem;margin:.6rem 0;border:0;border-radius:.6rem;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 input{width:100%;box-sizing:border-box;padding:.7rem;font:inherit}
-iframe{width:100%;height:80vh;border:2px solid var(--fg);border-radius:1.2rem;margin-top:1rem}
+#bar{display:grid;grid-template-columns:1fr 1fr;gap:0 .6rem}
+iframe{background:#000;width:100%;height:80vh;border:2px solid var(--fg);border-radius:1.2rem;margin-top:1rem}
 </style></head><body><main>
 <h1>টেস্ট ফোন</h1>
 <p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
@@ -17,21 +18,40 @@ iframe{width:100%;height:80vh;border:2px solid var(--fg);border-radius:1.2rem;ma
 <p>না এলে লিংকটি হাতে বসান:</p>
 <input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
 <button id="go">ফোন দেখুন</button>
+<div id="bar">
+<button id="full" disabled>ফুলস্ক্রিন</button>
+<button id="reload" disabled>ফোন রিলোড</button>
+<button id="tab" disabled>নতুন ট্যাবে খুলুন</button>
+<button id="find">লিংক খুঁজুন</button>
+</div>
+<a class="btn" id="stop" target="_blank" rel="noopener">এমুলেটর বন্ধ করুন (Cancel)</a>
 <iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
 </main><script>
 const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||owner+'.github.io';
-run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
+run.href=stop.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
+full.onclick=()=>f.requestFullscreen?f.requestFullscreen().catch(()=>tab.onclick()):tab.onclick();
+reload.onclick=()=>openFrame(cur);
+tab.onclick=()=>window.open(cur,'_blank','noopener');
+find.onclick=()=>{last=0;shown='';s.textContent='খোঁজা হচ্ছে…';check()};
 go.onclick=()=>{let x;try{x=new URL(u.value.trim())}catch{return alert('সঠিক লিংক দিন')}
 if(x.protocol!=='https:'||!x.hostname.endsWith('.trycloudflare.com'))return alert('trycloudflare.com লিংক দিন');
-f.src=x.href;f.hidden=false};
-let last=0,shown='';
+x.searchParams.set('reconnect','true');x.searchParams.set('reconnect_delay','3000');
+openFrame(cur=x.href);f.hidden=false;full.disabled=reload.disabled=tab.disabled=false};
+let last=0,shown='',cur='';
+// আগে খালি করে তারপর লোড, যাতে কেটে যাওয়া সংযোগ নতুন করে শুরু হয়
+function openFrame(src){f.src='about:blank';setTimeout(()=>{f.src=src},200)}
+function show(link){if(link!==shown){shown=u.value=link;go.onclick()}}
+// শেষ লিংকটি ফোনে মনে রাখা, যাতে পেজ আবার খুললে সাথে সাথে আসে
+function recall(){try{const [l,e]=JSON.parse(localStorage.live);if(Date.now()<e*1000){show(l);return true}}catch{}return false}
+function remember(v){try{v?localStorage.live=JSON.stringify(v):localStorage.removeItem('live')}catch{}}
 async function check(){
 if(document.hidden||Date.now()-last<30000)return;last=Date.now();
 try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/live`,{cache:'no-store'});
-if(!r.ok&&r.status!==404){s.textContent='এখন খোঁজা যাচ্ছে না, পরে আবার চেষ্টা হবে।';return}
+if(!r.ok&&r.status!==404){s.textContent=recall()?'আগের লিংকটি দেখানো হচ্ছে।':'এখন খোঁজা যাচ্ছে না, পরে আবার চেষ্টা হবে।';return}
 const [link,end]=r.ok?(await r.json()).body.trim().split(/\s+/):[];
-if(!link||Date.now()>end*1000){s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…';return}
-if(link!==shown){shown=u.value=link;go.onclick()}
-s.textContent='ফোন চালু আছে।'}catch{s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
-check();setInterval(check,70000);document.addEventListener('visibilitychange',check);
+if(!link||Date.now()>end*1000){remember();s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…';return}
+remember([link,end]);show(link);
+s.textContent='ফোন চালু আছে।'}catch{recall();s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
+addEventListener('online',()=>{if(cur)openFrame(cur)});
+recall();check();setInterval(check,70000);document.addEventListener('visibilitychange',check);
 </script></body></html>
