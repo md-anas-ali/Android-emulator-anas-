@@ -1,0 +1,25 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>টেস্ট ফোন</title><style>
+:root{color-scheme:light dark;--bg:#eef3f1;--fg:#12302a;--ac:#0b7a5c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1f1b;--fg:#e3f1ec;--ac:#3fc79f}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Hind Siliguri",system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:2rem 1.25rem}
+a.btn,button{display:block;width:100%;box-sizing:border-box;padding:.8rem;margin:.6rem 0;border:0;border-radius:.6rem;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+input{width:100%;box-sizing:border-box;padding:.7rem;font:inherit}
+iframe{width:100%;height:80vh;border:2px solid var(--fg);border-radius:1.2rem;margin-top:1rem}
+</style></head><body><main>
+<h1>টেস্ট ফোন</h1>
+<p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
+<a class="btn" id="run" target="_blank" rel="noopener">এমুলেটর চালু করুন</a>
+<p>২. কয়েক মিনিট পর ওই run-এর পাতা থেকে লিংকটি কপি করে এখানে দিন।</p>
+<input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
+<button id="go">ফোন দেখুন</button>
+<iframe id="f" title="এমুলেটর" hidden></iframe>
+</main><script>
+const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||owner+'.github.io';
+run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
+go.onclick=()=>{let x;try{x=new URL(u.value.trim())}catch{return alert('সঠিক লিংক দিন')}
+if(x.protocol!=='https:'||!x.hostname.endsWith('.trycloudflare.com'))return alert('trycloudflare.com লিংক দিন');
+f.src=x.href;f.hidden=false};
+</script></body></html>
