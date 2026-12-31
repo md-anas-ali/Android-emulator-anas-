@@ -18,7 +18,7 @@ adb shell wm density 300 || true
 
 x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpass >/dev/null 2>&1
 x11vnc -display :99 -rfbauth /tmp/vncpass -localhost -forever -shared -noxdamage -wait 10 -defer 10 -bg >/dev/null
-websockify --web /usr/share/novnc 6080 localhost:5900 >/tmp/ws.log 2>&1 &
+websockify --verbose --web /usr/share/novnc 6080 localhost:5900 >/tmp/ws.log 2>&1 &
 ./cloudflared tunnel --url http://localhost:6080 >/tmp/cf.log 2>&1 &
 
 LINK=""
@@ -35,8 +35,12 @@ ENC=$(printf %s "$FULL" | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha2
 drop_live() { gh release delete live --cleanup-tag -y >/dev/null 2>&1 || true; }
 drop_live
 trap drop_live EXIT
-gh release create live --latest=false --title "Live link" --notes "$ENC $(($(date +%s) + MINUTES * 60))" \
+gh release create live --latest=false --title "Live link" --notes "$ENC $(($(date +%s) + MINUTES * 60)) $([ -n "$SAVE_PASSWORD" ] && echo save || echo nosave)" \
   || echo "::warning::লিংকটি পেজে পাঠানো যায়নি, আবার run দিন"
 
-sleep $((MINUTES * 60))
+# পেজের "সেভ করে বন্ধ করুন" বাটন এই গোপন ঠিকানায় অনুরোধ পাঠায়, সেটা websockify-এর লগে আসে
+STOP="GET /stop-$(printf 'stop:%s' "$VNC_PASSWORD" | sha256sum | cut -c1-32)"
+END=$((SECONDS + MINUTES * 60))
+while [ $SECONDS -lt $END ] && ! grep -q "$STOP" /tmp/ws.log; do sleep 3; done
+adb shell sync || true
 drop_live
