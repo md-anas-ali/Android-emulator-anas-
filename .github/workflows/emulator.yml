@@ -13,7 +13,7 @@ on:
       minutes:
         description: "কত মিনিট চলবে"
         type: choice
-        options: ["15", "30", "60"]
+        options: ["15", "30", "60", "120", "180"]
         default: "30"
       phone:
         description: "saved = সেভ করা ফোন, fresh = নতুন ফোন (আবার sign-in লাগবে)"
@@ -26,7 +26,7 @@ concurrency: emulator
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       DISPLAY: ":99"
       VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}

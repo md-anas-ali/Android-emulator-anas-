@@ -9,6 +9,8 @@ mkdir -p "$DATA_DIR"
 [ -s "$DATA_DIR/key" ] || python -c 'import secrets;print(secrets.token_hex(24))' > "$DATA_DIR/key"
 KEY=$(cat "$DATA_DIR/key")
 export CLIENT_KEYS="me:$KEY" OPERATOR_KEY="$KEY"
+# দিনে ১০টা, দুটির মাঝে অন্তত ৫ মিনিট
+export MAX_SUBMITS_PER_HOUR=10 MAX_SUBMITS_PER_DAY=10 MIN_JOB_GAP_SECONDS=300
 PID=/tmp/engine.pid
 API="http://127.0.0.1:${PORT:-8000}"
 
