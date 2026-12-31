@@ -93,6 +93,10 @@ jobs:
         if: env.SAVE_PASSWORD != '' && steps.emu.outcome == 'success'
         run: |
           set -eo pipefail
+          # emulator পুরো বন্ধ হওয়া পর্যন্ত অপেক্ষা, নাহলে ফাইল বদলাতে থাকায় সেভ ব্যর্থ হয়
+          for i in $(seq 60); do pgrep -f qemu-system >/dev/null || break; sleep 2; done
+          pkill -9 -f qemu-system && sleep 3 || true
+          df -h "$RUNNER_TEMP"
           mkdir -p "$RUNNER_TEMP/save"
           cd "$HOME/.android/avd"
           find test.avd -name '*.lock' -prune -exec rm -rf {} +

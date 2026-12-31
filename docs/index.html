@@ -13,9 +13,11 @@ iframe{background:#000;width:100%;aspect-ratio:520/956;border:2px solid var(--fg
 <h1>টেস্ট ফোন</h1>
 <p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
 <a class="btn" id="run" target="_blank" rel="noopener">এমুলেটর চালু করুন</a>
+<p>পাসওয়ার্ড একবার ঠিকভাবে দিলে এই ব্রাউজারে মনে থাকবে (শুধু নিজের ফোনে ব্যবহার করুন)।</p>
 <p>২. এই পেজে ফিরে আসুন। কয়েক মিনিট পর পাসওয়ার্ড লিখে <b>লিংক খুলুন</b> চাপুন।</p>
 <input id="p" type="password" placeholder="VNC_PASSWORD (পুরোটা)" aria-label="পাসওয়ার্ড">
 <button id="open">লিংক খুলুন</button>
+<button id="forget">পাসওয়ার্ড ভুলে যান</button>
 <p id="s" role="status">খোঁজা হচ্ছে…</p>
 <p>আগে থেকে লিংক থাকলে হাতে বসাতে পারেন:</p>
 <input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
@@ -42,7 +44,7 @@ x.searchParams.set('reconnect','true');x.searchParams.set('reconnect_delay','300
 auto=false;openFrame(cur=x.href);f.hidden=false;full.disabled=reload.disabled=tab.disabled=save.disabled=false};
 let last=0,shown='',cur='',auto=false;
 // আগে খালি করে তারপর লোড, যাতে কেটে যাওয়া সংযোগ নতুন করে শুরু হয়
-function openFrame(src){f.src='about:blank';setTimeout(()=>{if(src===cur)f.src=src},200)}
+function openFrame(src){f.src='about:blank';setTimeout(()=>{if(src!==cur)return;const w=p.value.trim();f.src=auto&&w?src+'#password='+encodeURIComponent(w):src},200)}
 function show(link){if(link!==shown){shown=u.value=link;go.onclick();auto=true}}
 // ফোন বন্ধ হয়ে গেলে পুরোনো ফ্রেম সরানো (হাতে বসানো লিংক থাকবে)
 function closeFrame(){if(!auto)return;auto=false;shown=cur=u.value='';f.src='about:blank';f.hidden=true;full.disabled=reload.disabled=tab.disabled=save.disabled=true}
@@ -56,7 +58,13 @@ const x=await crypto.subtle.deriveBits({name:'PBKDF2',salt:d.slice(8,16),iterati
 const a=await crypto.subtle.importKey('raw',x.slice(0,32),'AES-CBC',false,['decrypt']);
 const out=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv:x.slice(32)},a,d.slice(16)));
 if(!out.startsWith('https://'))throw 0;return out}
-document.getElementById('open').onclick=()=>{last=0;shown='';check()};
+let noLink=false;
+document.getElementById('open').onclick=async()=>{last=0;shown='';s.textContent='খোঁজা হচ্ছে…';await check();if(noLink)runStatus()};
+// লিংক না থাকলে জানানো: run চলছে কি না
+async function runStatus(){try{
+const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/emulator.yml/runs?per_page=1`,{cache:'no-store'});
+if(!r.ok)return;const x=(await r.json()).workflow_runs[0];
+s.textContent=x&&x.status!=='completed'?'run চলছে, তবে এখন লিংক নেই। চালু হতে ৫–১৫ মিনিট লাগে, পেজ খোলা রাখুন। বন্ধ হয়ে সেভ হওয়ার সময়ও এমন দেখায়।':'এখন কোনো run চলছে না। আগে "এমুলেটর চালু করুন" চেপে Run workflow দিন।'}catch{}}
 let mode='';
 save.onclick=async()=>{
 if(!p.value.trim())return alert('আগে পাসওয়ার্ড লিখুন');
@@ -88,13 +96,16 @@ if(document.hidden||Date.now()-last<30000)return;last=Date.now();
 try{const {v:[enc,end,flag],backup}=await readLive();
 // বিকল্প ফাইল ৫ মিনিট পর্যন্ত পুরোনো হতে পারে, তাই তার কথায় চালু ফ্রেম সরানো হয় না
 if(!enc||Date.now()>end*1000||(backup&&+end<newest)){
+noLink=true;
 if(backup){s.textContent=recall()?'আগের লিংক দেখানো হচ্ছে।':'লিংক এখনও আসেনি। ৫ মিনিট পর্যন্ত দেরি হতে পারে, অপেক্ষা করুন।'}
 else{remember();closeFrame();s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…'}return}
-newest=+end;
+newest=+end;noLink=false;
 if(!p.value.trim()){if(!recall())s.textContent='ফোন চালু আছে। পাসওয়ার্ড দিয়ে "লিংক খুলুন" চাপুন।';else s.textContent='আগের লিংক দেখানো হচ্ছে। নতুন run হলে পাসওয়ার্ড দিন।';return}
 let link;try{link=await decrypt(enc,p.value.trim())}catch{s.textContent='পাসওয়ার্ড মিলছে না।';return}
-mode=flag||'';remember([link,end,flag]);show(link);
+mode=flag||'';remember([link,end,flag]);try{localStorage.pw=p.value.trim()}catch{}show(link);
 s.textContent='ফোন চালু আছে।'}catch{recall();s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
 addEventListener('online',()=>{if(cur)openFrame(cur)});
+forget.onclick=()=>{try{localStorage.removeItem('pw');localStorage.removeItem('live')}catch{}location.reload()};
+try{p.value=localStorage.pw||''}catch{}
 recall();check();setInterval(check,70000);document.addEventListener('visibilitychange',check);
 </script></body></html>
