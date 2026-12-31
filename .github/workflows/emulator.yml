@@ -16,13 +16,14 @@ concurrency: emulator
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 100
     env:
       DISPLAY: ":99"
       VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
       TEST_URL: ${{ inputs.url }}
       MINUTES: ${{ inputs.minutes }}
       GH_TOKEN: ${{ github.token }}
+      SAVE_PASSWORD: ${{ secrets.SAVE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Check password
@@ -40,7 +41,28 @@ jobs:
           curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x cloudflared
           Xvfb :99 -screen 0 520x956x24 >/dev/null 2>&1 &
+      # SAVE_PASSWORD secret থাকলে আগের ফোন ফিরিয়ে আনা
+      - name: Get saved phone
+        if: env.SAVE_PASSWORD != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: phone.enc
+          key: phone-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: phone-
+      - name: Open saved phone
+        id: open
+        run: |
+          set -o pipefail
+          if [ -n "$SAVE_PASSWORD" ]; then
+            [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::SAVE_PASSWORD অন্তত ২০ অক্ষরের দিন"; exit 1; }
+          fi
+          mkdir -p "$HOME/.android/avd"
+          if [ -f phone.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SAVE_PASSWORD -in phone.enc | tar -xz -C "$HOME/.android/avd"
+            rm phone.enc
+          fi
       - name: Run emulator
+        id: emu
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -49,5 +71,22 @@ jobs:
           profile: pixel_5
           cores: 3
           ram-size: 4096M
+          avd-name: test
+          force-avd-creation: false
           emulator-options: -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh
+      # ফোন বন্ধ হওয়ার পর encrypt করে রাখা
+      - name: Pack phone
+        id: pack
+        if: always() && env.SAVE_PASSWORD != '' && steps.open.outcome == 'success' && steps.emu.outcome != 'skipped'
+        run: |
+          set -o pipefail
+          cd "$HOME/.android/avd"
+          find test.avd -name '*.lock' -prune -exec rm -rf {} +
+          tar -S --exclude=test.avd/snapshots -cz test.avd test.ini | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:SAVE_PASSWORD -out "$GITHUB_WORKSPACE/phone.enc"
+      - name: Save phone
+        if: always() && steps.pack.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: phone.enc
+          key: phone-${{ github.run_id }}-${{ github.run_attempt }}
