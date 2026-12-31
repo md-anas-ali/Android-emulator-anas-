@@ -33,9 +33,14 @@ keyboard() {
   # নির্দিষ্ট commit ও checksum, যাতে ফাইল বদলে গেলে ইনস্টল না হয়
   { [ -f /tmp/adbkeyboard.apk ] || curl -fsSL -o /tmp/adbkeyboard.apk https://raw.githubusercontent.com/senzhk/ADBKeyBoard/d7b27288bc8c1c8348a79ea6896bd7352c30a9fc/ADBKeyboard.apk; } &&
   echo "e698adea5633135a067b038f9a0cf41baa4de09888713a81593fb2b9682cdc59  /tmp/adbkeyboard.apk" | sha256sum -c --quiet &&
-  adb install -r /tmp/adbkeyboard.apk &&
-  adb shell ime enable com.android.adbkeyboard/.AdbIME &&
-  adb shell ime set com.android.adbkeyboard/.AdbIME
+  adb install -r /tmp/adbkeyboard.apk || return 1
+  # ইনস্টলের পরপরই Android কিবোর্ডটা চিনতে কয়েক সেকেন্ড দেরি করতে পারে, তাই বারবার চেষ্টা
+  for _ in $(seq 30); do
+    adb shell ime enable com.android.adbkeyboard/.AdbIME >/dev/null 2>&1 &&
+      adb shell ime set com.android.adbkeyboard/.AdbIME >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
 }
 call() { curl -sS -H "Authorization: Bearer $KEY" "$@" | python -m json.tool --no-ensure-ascii; }
 
