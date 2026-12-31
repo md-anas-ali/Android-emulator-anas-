@@ -22,12 +22,21 @@ URL `/mcp`, same Bearer header. Tools: generate_video, get_video_status, list_vi
 cancel_video_job, retry_video_job, get_worker_status, get_emulator_status, get_engine_health.
 
 ## Testing
-`python test.py` covers auth, queue, duplicates, restart recovery, dashboard and MCP with a fake device.
-NOT tested: emulator, YouTube navigation, generation, private publishing, webhook delivery.
+`pip install -r requirements.txt httpx pytest`, then `python -m pytest -q test_guard.py` (unit, error simulation) and
+`python test.py` (integration and simulated end-to-end with a fake device and fake API).
+`python test_emulator.py` needs a connected emulator. Full audit: `AUDIT.md`.
+
+## Safety and reliability (`guard/`)
+A job starts only if preflight passes (API, one device, boot, storage, app, keyboard, app version, network); otherwise
+it stays queued and `waiting_for` in health says why. A security challenge, sign-out, account warning, API auth failure,
+non-private video or repeated failure pauses the queue; fix it by hand, then press Resume.
+Caps (our own, env): `MAX_SUBMITS_PER_HOUR`=3, `MAX_SUBMITS_PER_DAY`=6, `MIN_JOB_GAP_SECONDS`=300.
+Tap options in `flow.json`: `timeout`, `poll`, `stable`, `confirm_timeout`, `min_gap`, `expect` (text that must appear),
+`idempotent` (allows one repeat), `ignore_loading`, `package`, `verify` (for `type`).
 
 ## Not done
 Dashboard project/key/webhook management (keys come from env), engine start/stop and emulator restart buttons,
-YouTube session check, video URL/ID capture, dialog handling, applying duration (add a flow step using {duration}),
+applying duration (add a flow step using {duration}),
 MP4 download. The old manual upload page and /jobs routes are replaced.
 Check YouTube's Terms: automating the app may not be permitted and could put the account at risk.
 

@@ -10,13 +10,18 @@ on:
         type: choice
         options: ["15", "30", "60"]
         default: "30"
+      phone:
+        description: "saved = সেভ করা ফোন, fresh = নতুন ফোন (আবার sign-in লাগবে)"
+        type: choice
+        options: ["saved", "fresh"]
+        default: "saved"
 permissions:
   contents: write
 concurrency: emulator
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 120
     env:
       DISPLAY: ":99"
       VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
@@ -56,6 +61,7 @@ jobs:
           set -eo pipefail
           mkdir -p "$HOME/.android/avd"
           [ -n "$SAVE_PASSWORD" ] || exit 0
+          [ "${{ inputs.phone }}" != "fresh" ] || exit 0
           [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::SAVE_PASSWORD অন্তত ২০ অক্ষরের দিন"; exit 1; }
           TAGS=$(gh release list --limit 100 --json tagName,isDraft -q '.[] | select(.isDraft and (.tagName | startswith("phone-"))) | .tagName' | sort -rV)
           for tag in $TAGS; do
@@ -67,8 +73,17 @@ jobs:
             sha256sum -c --quiet done
             cat part-* | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SAVE_PASSWORD | tar -xz -C "$HOME/.android/avd"
             rm -rf "$RUNNER_TEMP/phone"
+            # আগের machine-এর lock ও hardware ফাইল মুছলে emulator নতুন করে বানায়
+            find "$HOME/.android/avd" \( -name '*.lock' -o -name hardware-qemu.ini \) -prune -exec rm -rf {} +
             break
           done
+      # boot আটকালে কোথায় আটকেছে তা log-এ দেখা (ফোনের ভেতরের তথ্য ছাপা হয় না)
+      - name: Watch boot
+        run: |
+          nohup bash -c 'for i in $(seq 40); do sleep 30
+            a="$ANDROID_HOME/platform-tools/adb"
+            echo "$(date +%T) state=$(timeout 5 $a get-state 2>&1) boot=$(timeout 5 $a shell getprop sys.boot_completed 2>&1) anim=$(timeout 5 $a shell getprop init.svc.bootanim 2>&1) free=$(df -h --output=avail / | tail -1)"
+          done' > /tmp/boot.log 2>&1 &
       - name: Run emulator
         id: emu
         uses: reactivecircus/android-emulator-runner@v2
@@ -81,8 +96,12 @@ jobs:
           ram-size: 4096M
           avd-name: test
           force-avd-creation: false
+          emulator-boot-timeout: 1500
           emulator-options: -skin 720x1560 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh
+      - name: Boot report
+        if: failure()
+        run: cat /tmp/boot.log || true
       # Cancel করলেও পুরোনো মৃত লিংক যেন পেজে না থাকে
       - name: Remove live link
         if: always()

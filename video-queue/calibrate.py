@@ -3,6 +3,7 @@ import base64, fcntl, json, os, re, sys, time
 import xml.etree.ElementTree as ET
 os.environ.setdefault("CLIENT_KEYS", "unused:unused"); os.environ.setdefault("OPERATOR_KEY", "unused")
 from server import DATA, FLOW, adb, screen
+from guard.compat import youtube_version
 
 STAGES = ["OPENING_SHORTS", "OPENING_AI_PLAYGROUND", "SUBMITTING_PROMPT", "GENERATING", "PUBLISHING_PRIVATE"]
 PROMPT, TAG = "A small cat walking in a garden", "VQ-calib001"
@@ -51,7 +52,7 @@ def main():
                 if cmd[0] == "g": a["submits"] = slow = True
                 actions.append(a)
             if kind == "tap": adb("shell", "input", "tap", str(x), str(y))
-    flow = {"calibrated": True, "steps": steps}
+    flow = {"calibrated": True, "youtube_version": youtube_version(adb), "steps": steps}
     if dialogs: flow["dialogs"] = "|".join(dialogs)
     FLOW.write_text(json.dumps(flow, indent=1))
     print("Saved", FLOW, "| evidence:", out, "\nNow start server.py and send one test job. Ready appears only if it verifies as private.")

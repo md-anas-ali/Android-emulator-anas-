@@ -7,6 +7,7 @@ import urllib.parse
 import uvicorn
 from mcp.server.fastmcp import FastMCP, Context
 from starlette.responses import JSONResponse as J, HTMLResponse, RedirectResponse
+from guard import Intervention, Transient, anomaly, api_audit, compat, device as env, intervention, ratelimit, retry as safe_retry, safety, ui
 
 DATA = Path(os.getenv("DATA_DIR", "data")); DATA.mkdir(parents=True, exist_ok=True)
 KEYS = dict(p.split(":", 1)[::-1] for p in os.environ["CLIENT_KEYS"].split(","))  # key -> project
@@ -28,6 +29,11 @@ q("CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT)")
 
 if not any(c["name"] == "video_id" for c in q("PRAGMA table_info(jobs)")): q("ALTER TABLE jobs ADD COLUMN video_id TEXT")
 
+if not any(c["name"] == "next_at" for c in q("PRAGMA table_info(jobs)")): q("ALTER TABLE jobs ADD COLUMN next_at REAL DEFAULT 0")
+q("CREATE TABLE IF NOT EXISTS ui_log(job TEXT, at REAL, action TEXT, target TEXT, result TEXT, error TEXT)")
+audit, limiter, human = api_audit.ApiAudit(q), ratelimit.RateLimiter(q), intervention.Handler(q)
+create_lock = threading.Lock()
+
 def remember(k, v): q("INSERT OR REPLACE INTO state VALUES(?,?)", k, str(v))
 
 # ---- authoritative check: YouTube Data API (OAuth scope youtube.readonly) ----
@@ -35,7 +41,9 @@ def api_ready(): return all(os.getenv(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SE
 
 def fetch(url, data=None, token=""):
     req = urllib.request.Request(url, data, {"Authorization": "Bearer " + token} if token else {})
-    with urllib.request.urlopen(req, timeout=20) as r: return json.load(r)
+    def send():
+        with urllib.request.urlopen(req, timeout=20) as r: return json.load(r)
+    return audit.call(url, send)
 
 def flow_hash(): return hashlib.sha256(FLOW.read_bytes()).hexdigest() if FLOW.exists() else ""
 
@@ -47,9 +55,9 @@ def yt_find(tag):
     for it in api("playlistItems", part="snippet", playlistId=uploads, maxResults=50)["items"]:
         if tag in it["snippet"]["title"]:
             vid = it["snippet"]["resourceId"]["videoId"]
-            return vid, api("videos", part="status", id=vid)["items"][0]["status"]["privacyStatus"]
+            return vid, api("videos", part="status,snippet", id=vid)["items"][0]
 
-def verify(i, tries=20):
+def verify(i, tries=20, mark_flow=""):
     set_status(i, "VERIFYING_PUBLICATION")
     found, why = None, "YouTube Data API not configured"
     if api_ready():
@@ -57,16 +65,23 @@ def verify(i, tries=20):
             try: found, why = yt_find("VQ-" + i[:8]), "video not found on the channel"
             except (OSError, KeyError, IndexError, ValueError) as e: why = f"API error: {e}"
             if found: break
-            if n < tries - 1: time.sleep(30)
-    if found: q("UPDATE jobs SET video_id=? WHERE id=?", found[0], i)
-    ok = bool(found) and found[1] == "private"
-    result = "verified private" if ok else f"visibility is {found[1]}: fix it manually" if found else "verification incomplete: " + why
+            if n < tries - 1: time.sleep(min(15 * 2 ** n, 60))
+    ok, result = False, "verification incomplete: " + why
+    if found:
+        q("UPDATE jobs SET video_id=? WHERE id=?", found[0], i)
+        ok, result = api_audit.consistency("VQ-" + i[:8], found[1])
     remember("publish_verification", result)
-    if ok: remember("last_successful_job", time.strftime("%F %T")); remember("ready_flow", flow_hash())
+    if ok:
+        remember("last_successful_job", time.strftime("%F %T"))
+        if mark_flow: remember("ready_flow", mark_flow)
     set_status(i, "COMPLETED" if ok else "FAILED", result)
+    if found and found[1].get("status", {}).get("privacyStatus") != "private":
+        human.raise_("not_private", f"video {found[0]} is not private", i)
 
 def set_status(i, status, note=""):
-    q("UPDATE jobs SET status=?, error=? WHERE id=?", status, note if status == "FAILED" else "", i)
+    # a cancelled job stays cancelled unless it is explicitly queued again
+    q("UPDATE jobs SET status=?, error=? WHERE id=? AND (status IS NOT 'CANCELLED' OR ?='QUEUED')", status, note if status == "FAILED" else "", i, status)
+    if q("SELECT status FROM jobs WHERE id=?", i)[0]["status"] != status: return
     q("INSERT INTO events VALUES(?,?,?,?)", i, status, time.time(), note)
 
 def find(project, i):
@@ -91,13 +106,15 @@ def create(project, prompt, duration=None, aspect_ratio="9:16", visibility="priv
     if visibility != "private": raise ValueError("only private visibility is supported")
     if aspect_ratio != "9:16": raise ValueError("only 9:16 is supported")
     if callback_url and not public_url(callback_url): raise ValueError("callback_url must be public https")
-    dup = q(f"SELECT * FROM jobs WHERE project=? AND prompt=? AND {ACTIVE}", project, prompt)
-    if dup: return view(dup[0])
-    if q("SELECT count(*) n FROM jobs WHERE project=? AND created>?", project, time.time() - 60)[0]["n"] >= 10:
-        raise ValueError("rate limit: 10 jobs per minute")
-    i = uuid.uuid4().hex
-    q("INSERT INTO jobs(id,project,prompt,duration,status,error,callback,created) VALUES(?,?,?,?,'QUEUED','',?,?)", i, project, prompt, duration, callback_url, time.time())
-    set_status(i, "QUEUED")
+    with create_lock:
+        # same prompt: still running, or already sent to YouTube in the last 24 hours
+        dup = q(f"SELECT * FROM jobs WHERE project=? AND prompt=? AND ({ACTIVE} OR (submitted=1 AND created>?)) ORDER BY created DESC", project, prompt, time.time() - 86400)
+        if dup: return view(dup[0])
+        if q("SELECT count(*) n FROM jobs WHERE project=? AND created>?", project, time.time() - 60)[0]["n"] >= 10:
+            raise ValueError("rate limit: 10 jobs per minute")
+        i = uuid.uuid4().hex
+        q("INSERT INTO jobs(id,project,prompt,duration,status,error,callback,created) VALUES(?,?,?,?,'QUEUED','',?,?)", i, project, prompt, duration, callback_url, time.time())
+        set_status(i, "QUEUED")
     return view(find(project, i))
 
 def cancel(project, i):
@@ -111,10 +128,12 @@ def retry(project, i):
     if j["status"] not in ("FAILED", "CANCELLED"): raise ValueError("only failed or cancelled jobs")
     if j["submitted"]:
         if j["status"] != "FAILED" or not api_ready(): raise ValueError("prompt was already submitted; check YouTube manually to avoid a duplicate")
-        verify(i, tries=1)  # re-check only, never republishes
+        try: verify(i, tries=1)  # re-check only, never republishes
+        except Intervention as e:
+            human.raise_(e.kind, str(e), i); set_status(i, "FAILED", str(e))
         threading.Thread(target=notify, args=(i,), daemon=True).start()
         return view(find(project, i))
-    q("UPDATE jobs SET attempts=0 WHERE id=?", i); set_status(i, "QUEUED", "manual retry")
+    q("UPDATE jobs SET attempts=0, next_at=0 WHERE id=?", i); set_status(i, "QUEUED", "manual retry")
     return view(find(project, i))
 
 # ---- device ----
@@ -122,28 +141,14 @@ def adb(*a, timeout=30):
     return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=timeout, check=True).stdout
 
 def find_node(xml, pattern):
-    for n in ET.fromstring(xml).iter("node"):
-        for t in ([n.get("resource-id")] if pattern.startswith("id:") else [n.get("text"), n.get("content-desc")]):
-            if t and re.search(pattern.removeprefix("id:"), t, re.I):
-                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
-                return (x1 + x2) // 2, (y1 + y2) // 2
+    n = ui.find(xml, pattern)
+    return None if n is None else ui.center(n)
 
 def screen():
+    # remove first: a failed dump exits 0 and would otherwise leave the previous screen behind
+    adb("shell", "rm", "-f", "/sdcard/ui.xml")
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     return adb("shell", "cat", "/sdcard/ui.xml")
-
-def wait_for(pattern, timeout, alive, dialogs=None):
-    end = time.time() + timeout
-    while time.time() < end:
-        alive()
-        try:
-            hit = find_node(screen(), pattern)
-            if hit: return hit
-            close = dialogs and find_node(screen(), dialogs)
-            if close: adb("shell", "input", "tap", str(close[0]), str(close[1]))
-        except (subprocess.SubprocessError, ET.ParseError): pass  # animating or briefly disconnected
-        time.sleep(3)
-    raise RuntimeError(f"UI element not found: {pattern}")
 
 def load_flow():
     f = json.loads(FLOW.read_text())
@@ -153,33 +158,46 @@ def load_flow():
         raise RuntimeError("flow.json is incomplete: run calibrate.py")
     return f
 
-def run_job(j):
-    i = j["id"]; flow = load_flow()
+def ui_log(job, action, target, result, error):
+    q("INSERT INTO ui_log VALUES(?,?,?,?,?,?)", job, time.time(), action, target, result, error[:300])
+
+def interaction(j, flow, alive):
+    return ui.Interaction(adb, screen, alive, lambda *a: ui_log(j["id"], *a), flow.get("dialogs"), ignore=(j["prompt"], "VQ-" + j["id"][:8]))
+
+def start_emulator():
+    if os.getenv("AVD_NAME") and "\tdevice" not in adb("devices"):
+        subprocess.Popen(["emulator", "-avd", os.environ["AVD_NAME"], "-no-window"])
+        adb("wait-for-device", timeout=180)
+        for _ in range(90):
+            if adb("shell", "getprop", "sys.boot_completed").strip() == "1": return
+            time.sleep(2)
+
+def run_job(j, flow):
+    i = j["id"]
     def alive():
         if q("SELECT status FROM jobs WHERE id=?", i)[0]["status"] == "CANCELLED": raise InterruptedError
     values = {"prompt": j["prompt"], "tag": "VQ-" + i[:8], "duration": str(j["duration"] or "")}
     def fill(s, rx=False):
         for k, v in values.items(): s = s.replace("{%s}" % k, re.escape(v) if rx else v)
         return s
-    set_status(i, "STARTING_EMULATOR")
-    if os.getenv("AVD_NAME") and "\tdevice" not in adb("devices"):
-        subprocess.Popen(["emulator", "-avd", os.environ["AVD_NAME"], "-no-window"])
-    adb("wait-for-device", timeout=180)
-    pkg = "com.google.android.youtube"
-    if pkg not in adb("shell", "pm", "list", "packages", pkg): raise RuntimeError("YouTube app not installed")
+    used = flow_hash()
     set_status(i, "OPENING_YOUTUBE")
+    pkg = compat.PKG
     adb("shell", "am", "force-stop", pkg); adb("shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+    hand = interaction(j, flow, alive)
+    def submit():
+        alive(); q("UPDATE jobs SET submitted=1 WHERE id=?", i); limiter.record(i)  # written just before the tap
     for step in flow["steps"]:
         alive(); set_status(i, step["status"])
         for a in step["actions"]:
-            alive(); t = a.get("timeout", 30)
-            if "tap" in a:
-                if "submits" in a: q("UPDATE jobs SET submitted=1 WHERE id=?", i)
-                x, y = wait_for(fill(a["tap"], True), t, alive, flow.get("dialogs")); adb("shell", "input", "tap", str(x), str(y))
-            elif "see" in a: wait_for(fill(a["see"], True), t, alive, flow.get("dialogs"))
+            alive()
+            opts = dict(a)
+            if "expect" in opts: opts["expect"] = fill(opts["expect"], True)
+            if "tap" in a: hand.tap(fill(a["tap"], True), opts, submit if "submits" in a else lambda: None)
+            elif "see" in a: hand.wait(fill(a["see"], True), opts)
             elif "type" in a:  # ADBKeyBoard app: handles any language
-                adb("shell", "am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", base64.b64encode(fill(a["type"]).encode()).decode())
-    verify(i)
+                text = fill(a["type"]); hand.type_text(text, base64.b64encode(text.encode()).decode(), opts)
+    verify(i, mark_flow=used)
 
 def notify(i):
     j = q("SELECT * FROM jobs WHERE id=?", i)[0]
@@ -198,20 +216,41 @@ def recover():
         if j["submitted"] or j["status"] in UNSAFE: set_status(j["id"], "FAILED", "interrupted after submission; check YouTube manually")
         else: set_status(j["id"], "QUEUED", "recovered after restart")
 
+def hold(reason):
+    remember("waiting_for", reason); return False
+
 def work_once():
     if q("SELECT 1 FROM state WHERE k='paused' AND v='1'"): return False
-    r = q("SELECT * FROM jobs WHERE status='QUEUED' ORDER BY created LIMIT 1")
+    r = q("SELECT * FROM jobs WHERE status='QUEUED' AND COALESCE(next_at,0)<=? ORDER BY created LIMIT 1", time.time())
     if not r: return False
     j = r[0]; i = j["id"]
-    q("UPDATE jobs SET attempts=attempts+1 WHERE id=?", i)
-    try: run_job(j)
+    wait = limiter.wait_seconds()
+    if wait > 0: return hold(f"rate limit: next submission in {int(wait)}s")
+    try:
+        flow = load_flow()
+        try: start_emulator()
+        except (OSError, subprocess.SubprocessError) as e: return hold(f"emulator did not start: {e}")
+        blocked = safety.preflight(adb, flow, DATA, api_ready)
+        if blocked: return hold("; ".join(blocked))  # job stays queued, no attempt used
+        remember("waiting_for", "")
+        q("UPDATE jobs SET attempts=attempts+1 WHERE id=?", i)
+        run_job(j, flow)
     except InterruptedError: return True
+    except Intervention as e:
+        sent = q("SELECT submitted FROM jobs WHERE id=?", i)[0]["submitted"]
+        set_status(i, "FAILED" if sent else "QUEUED", str(e))
+        human.raise_(e.kind, str(e), i)
     except Exception as e:
         log.exception("job %s", i)
-        sent = q("SELECT submitted FROM jobs WHERE id=?", i)[0]["submitted"]
-        if not sent and j["attempts"] < 1 and isinstance(e, subprocess.SubprocessError): set_status(i, "QUEUED", "retrying: " + str(e))
-        else: set_status(i, "FAILED", str(e))
-    if q("SELECT status FROM jobs WHERE id=?", i)[0]["status"] != "QUEUED": threading.Thread(target=notify, args=(i,), daemon=True).start()
+        row = q("SELECT submitted, attempts FROM jobs WHERE id=?", i)[0]
+        delay = safe_retry.next_delay(max(row["attempts"], 1), row["submitted"], e)
+        if delay is None: set_status(i, "FAILED", str(e))
+        else:
+            q("UPDATE jobs SET next_at=? WHERE id=?", time.time() + delay, i)
+            set_status(i, "QUEUED", f"retry in {delay}s: {e}")
+    reason = anomaly.check(q)
+    if reason: human.raise_("anomaly", reason, i)
+    if q("SELECT status FROM jobs WHERE id=?", i)[0]["status"] in ("COMPLETED", "FAILED"): threading.Thread(target=notify, args=(i,), daemon=True).start()
     return True
 
 def worker():
@@ -223,13 +262,16 @@ def worker():
         except Exception: log.exception("worker"); time.sleep(5)
 
 def health():
-    try: device = "\tdevice" in adb("devices", timeout=5)
+    facts = {}
+    try:
+        device = "\tdevice" in adb("devices", timeout=5)
+        if device: facts = env.report(adb)
     except (OSError, subprocess.SubprocessError): device = False
     try: load_flow(); flow = "ready"
     except Exception as e: flow = str(e)
     passed = bool(q("SELECT 1 FROM state WHERE k='ready_flow' AND v=?", flow_hash()))
     return {"engine_ready": device and flow == "ready" and api_ready() and passed, **{r["k"]: r["v"] for r in q("SELECT * FROM state WHERE k!='paused'")}, "api_verification": "configured" if api_ready() else "not configured", "engine": "online", "emulator_connected": device, "flow": flow,
-            "paused": bool(q("SELECT 1 FROM state WHERE k='paused' AND v='1'")),
+            "paused": bool(q("SELECT 1 FROM state WHERE k='paused' AND v='1'")), "environment": facts,
             "queued": q("SELECT count(*) n FROM jobs WHERE status='QUEUED'")[0]["n"],
             "processing": q(f"SELECT count(*) n FROM jobs WHERE {ACTIVE} AND status!='QUEUED'")[0]["n"]}
 
@@ -304,7 +346,8 @@ async def op(req):
     if not operator(req) or (origin and origin.split("//")[-1] != req.headers.get("host")): return DENY
     act, i = req.path_params["act"], req.path_params["id"]
     try:
-        if act in ("pause", "resume"): q("INSERT OR REPLACE INTO state VALUES('paused',?)", "1" if act == "pause" else "0")
+        if act == "pause": remember("paused", "1")
+        elif act == "resume": human.resume(); remember("anomaly_since", time.time())
         else:
             project = q("SELECT project FROM jobs WHERE id=?", i)[0]["project"]
             {"cancel": cancel, "retry": retry}[act](project, i)
