@@ -34,7 +34,7 @@ YouTube-এর detection নিয়ম প্রকাশ্য নয়, ত
 - `emulator.yml` / `run.sh`: ফোনের remote screen public tunnel-এ খোলে, encrypted link public release-এ থাকে। দুর্বল `VNC_PASSWORD`
   offline-এ অনুমান করা সম্ভব। সেভ করা ফোনে signed-in অ্যাকাউন্ট থাকে। লম্বা random password দিন বা private repo করুন।
 - `cloudflared` latest এবং action tag দিয়ে নেওয়া হয়, pin করা নয়।
-- এই workflow `server.py` চালায় না। তাই engine চালাতে আলাদা স্থায়ী host লাগবে।
+- এই workflow-এর engine mode-এ `server.py` শুধু run চলাকালীন চলে। সবসময় চালু রাখতে আলাদা স্থায়ী host লাগবে।
 - Challenge ও sign-in চেনা text pattern-নির্ভর (ইংরেজি ও সামান্য বাংলা)। আসল screen দিয়ে যাচাই দরকার।
 - ভিডিও বা animation চলা screen-এ `uiautomator dump` বারবার ব্যর্থ হতে পারে।
 - Webhook URL যাচাই ও পাঠানোর মাঝে DNS বদলানোর ঝুঁকি আছে; operator login-এ চেষ্টা সীমা নেই।

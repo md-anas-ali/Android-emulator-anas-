@@ -32,7 +32,7 @@ iframe.wide{aspect-ratio:1200/956}
 </main><script>
 const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||owner+'.github.io';
 run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
-full.onclick=()=>{const tab=()=>window.open(cur,'_blank','noopener');f.requestFullscreen?f.requestFullscreen().catch(tab):tab()};
+full.onclick=()=>{const tab=()=>{const w=p.value.trim();window.open(w?cur+'#password='+encodeURIComponent(w):cur,'_blank','noopener')};f.requestFullscreen?f.requestFullscreen().catch(tab):tab()};
 let last=0,shown='',cur='',mode='',engine='';
 function enable(on){full.disabled=save.disabled=send.disabled=key.disabled=!on}
 // আগে খালি করে তারপর লোড, যাতে কেটে যাওয়া সংযোগ নতুন করে শুরু হয়
@@ -58,7 +58,7 @@ document.getElementById('open').onclick=async()=>{last=0;shown='';s.textContent=
 async function runStatus(){try{
 const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/emulator.yml/runs?per_page=1`,{cache:'no-store'});
 if(!r.ok)return;const x=(await r.json()).workflow_runs[0];
-s.textContent=x&&x.status!=='completed'?'run চলছে, তবে এখন লিংক নেই। চালু হতে ৫–১৫ মিনিট লাগে, পেজ খোলা রাখুন। বন্ধ হয়ে সেভ হওয়ার সময়ও এমন দেখায়।':'এখন কোনো run চলছে না। আগে "এমুলেটর চালু করুন" চেপে Run workflow দিন।'}catch{}}
+s.textContent=x&&x.status!=='completed'?'run চলছে, তবে এখন লিংক নেই। চালু হতে ৫–১৫ মিনিট লাগে, পেজ খোলা রাখুন। বন্ধ হয়ে সেভ হওয়ার সময়ও এমন দেখায়।':x&&x.conclusion==='failure'?'শেষ run ব্যর্থ হয়েছে। Actions পেজে লাল ❌ চিহ্নের ভেতরে কারণ দেখুন।':'এখন কোনো run চলছে না। আগে "এমুলেটর চালু করুন" চেপে Run workflow দিন।'}catch{}}
 save.onclick=async()=>{
 if(!p.value.trim())return alert('আগে পাসওয়ার্ড লিখুন');
 if(mode==='nosave')return alert('এই run সেভ হবে না। SAVE_PASSWORD secret বসিয়ে নতুন run দিন।');
@@ -104,11 +104,10 @@ catch{r.textContent='পাঠানো যায়নি, আবার চা�
 // কিবোর্ড: ঘরের লেখা ফোনের স্ক্রিনে টাইপ করে Enter (ঘর খালি হলে শুধু Enter)
 key.onclick=async()=>{const w=p.value.trim();
 if(!w)return alert('আগে পাসওয়ার্ড লিখুন');
-if(engine!=='engine')return alert('কিবোর্ড ঘরটি mode: engine run-এ কাজ করে।');
 key.disabled=true;kr.textContent='পাঠানো হচ্ছে…';
 try{if(!await passwordOk()){kr.textContent='';return}
 const x=await sendOne(new URL(cur).origin,k.value,w,'KEY');
-if(x==='ok'){k.value='';kr.textContent='লেখা হয়েছে।'}else kr.textContent='লেখা যায়নি। ফোনের স্ক্রিন দেখে আবার চেষ্টা করুন।'}
+if(x==='ok'){k.value='';kr.textContent='লেখা হয়েছে।'}else kr.textContent=engine==='engine'?'লেখা যায়নি। ফোনের স্ক্রিন দেখে আবার চেষ্টা করুন।':'লেখা যায়নি। আগে লেখার ঘরে ট্যাপ করুন। manual মোডে শুধু ইংরেজি লেখা যায়।'}
 catch{kr.textContent='পাঠানো যায়নি, আবার চাপুন।'}finally{key.disabled=!cur}};
 k.onkeydown=e=>{if(e.key==='Enter'&&!key.disabled)key.onclick()};
 // প্রথমে GitHub API; ঘণ্টায় ৬০ বারের সীমা শেষ হলে (মোবাইল নেটে একই IP অনেকে ব্যবহার করে) বিকল্প ফাইল

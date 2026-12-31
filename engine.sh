@@ -5,8 +5,12 @@ cd "$(dirname "$0")/video-queue" || exit 1
 export DATA_DIR="${DATA_DIR:-$HOME/.android/avd/test.avd/engine}"
 export FLOW_FILE="$DATA_DIR/flow.json"
 mkdir -p "$DATA_DIR"
-# আগে calibrate করা না থাকলে তৈরি flow বসানো হয়
-grep -qs '"calibrated": *true' "$FLOW_FILE" || cp flow.json "$FLOW_FILE"
+# নিজে calibrate না করলে রিপোর সর্বশেষ flow বসানো হয় (নাহলে সেভ করা ফোনে পুরোনোটাই থেকে যায়)
+# calibrate.py-এর বানানো ফাইলে youtube_version থাকে, সেটা বদলানো হয় না
+if ! grep -qs '"youtube_version"' "$FLOW_FILE" && ! cmp -s flow.json "$FLOW_FILE"; then
+  [ ! -f "$FLOW_FILE" ] || cp "$FLOW_FILE" "$FLOW_FILE.bak"
+  cp flow.json "$FLOW_FILE"
+fi
 [ -s "$DATA_DIR/key" ] || python -c 'import secrets;print(secrets.token_hex(24))' > "$DATA_DIR/key"
 KEY=$(cat "$DATA_DIR/key")
 export CLIENT_KEYS="me:$KEY" OPERATOR_KEY="$KEY"
@@ -25,10 +29,24 @@ start() {
 threading.Thread(target=server.worker,daemon=True).start()
 uvicorn.run(server.app,host="127.0.0.1",port=int(os.getenv("PORT","8000")))' >>"$DATA_DIR/server.log" 2>&1 &
   echo $! > $PID
-  sleep 3
-  running && echo "Engine started" || { tail -20 "$DATA_DIR/server.log"; return 1; }
+  # server সত্যিই উত্তর দিচ্ছে কি না দেখা, নাহলে সাথে সাথে পাঠানো প্রম্পট হারায়
+  for _ in $(seq 60); do
+    running || break
+    curl -s -o /dev/null --max-time 2 "$API/" && { echo "Engine started"; return 0; }
+    sleep 0.5
+  done
+  tail -20 "$DATA_DIR/server.log"
+  return 1
 }
-stop() { running && kill "$(cat $PID)"; rm -f $PID; }
+stop() {
+  if running; then
+    kill "$(cat $PID)"
+    # পুরো বন্ধ না হলে calibrate বলে "Stop server.py first"
+    for _ in $(seq 20); do running || break; sleep 0.5; done
+    if running; then kill -9 "$(cat $PID)"; sleep 1; fi
+  fi
+  rm -f $PID
+}
 keyboard() {
   # নির্দিষ্ট commit ও checksum, যাতে ফাইল বদলে গেলে ইনস্টল না হয়
   { [ -f /tmp/adbkeyboard.apk ] || curl -fsSL -o /tmp/adbkeyboard.apk https://raw.githubusercontent.com/senzhk/ADBKeyBoard/d7b27288bc8c1c8348a79ea6896bd7352c30a9fc/ADBKeyboard.apk; } &&
@@ -46,10 +64,13 @@ call() { curl -sS -H "Authorization: Bearer $KEY" "$@" | python -m json.tool --n
 
 case "$1" in
   setup)
-    keyboard || echo "::warning::ADBKeyBoard ইনস্টল হয়নি"
-    if calibrated; then start; fi
-    cd .. && xterm -title Engine -fa Monospace -fs 10 -geometry 80x50+530+0 -e bash -c \
+    rc=0
+    keyboard || { echo "::warning::ADBKeyBoard ইনস্টল হয়নি"; rc=1; }
+    if calibrated; then start || rc=1; fi
+    # title "Engine" স্থির রাখা: পেজের কিবোর্ড এটা দেখে টার্মিনাল চেনে
+    cd .. && xterm -xrm 'XTerm*allowTitleOps: false' -title Engine -fa Monospace -fs 10 -geometry 80x50+530+0 -e bash -c \
       'echo "bash engine.sh calibrate | start | send \"prompt\" | status | log | resume"; exec bash' &
+    exit $rc
     ;;
   calibrate) stop; python calibrate.py && start ;;
   start) start ;;

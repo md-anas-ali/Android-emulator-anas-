@@ -1,5 +1,5 @@
 """Guided recording on the real emulator: you pick elements, flow.json is built from their XML. Stop server.py first."""
-import base64, fcntl, json, os, re, sys, time
+import base64, fcntl, json, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 os.environ.setdefault("CLIENT_KEYS", "unused:unused"); os.environ.setdefault("OPERATOR_KEY", "unused")
 from server import DATA, FLOW, adb, screen
@@ -30,10 +30,12 @@ def main():
         actions = []; steps.append({"status": stage, "actions": actions})
         while True:
             input(f"\n[{stage}] When the screen has loaded, press Enter: ")
-            xml = screen(); shot += 1
+            try: xml = screen(); items = elements(xml)
+            except (subprocess.SubprocessError, ET.ParseError):
+                print("Could not read the screen (it may still be moving). Press Enter again."); continue
+            shot += 1
             (out / f"{shot:02}-{stage}.xml").write_text(xml, encoding="utf-8")
             adb("shell", "screencap", "-p", "/sdcard/s.png"); adb("pull", "/sdcard/s.png", str(out / f"{shot:02}-{stage}.png"))
-            items = elements(xml)
             for k, (_, (label, _x, _y)) in enumerate(items): print(k, label)
             cmd = input("number=tap, g N=tap Generate, w N=wait for, d N=close dialog, p=type prompt, c=type caption tag, n=next stage, q=abort: ").split()
             if not cmd: continue

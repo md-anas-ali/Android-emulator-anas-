@@ -41,8 +41,8 @@ MP4 download. The old manual upload page and /jobs routes are replaced.
 Check YouTube's Terms: automating the app may not be permitted and could put the account at risk.
 
 ## Updating YouTube
-Stop server.py, start the emulator, run `python update_youtube.py`. It saves an APK backup and UI dumps in `data/`.
-The APK backup does not include the signed-in session or app data. No minimum version for AI Playground is published.
+Stop server.py, start the emulator, run `python update_youtube.py`. It saves UI dumps in `data/`.
+No minimum version for AI Playground is published.
 
 ## Publish verification (optional)
 Without the three YT_* values jobs run and end COMPLETED "not verified": nothing checks that the video uploaded or is Private.
