@@ -56,7 +56,7 @@ websockify --verbose --web /tmp/web 6080 localhost:5900 >/tmp/ws.log 2>&1 &
 
 LINK=""
 for i in $(seq 60); do
-  LINK=$(grep -o 'https://[-a-z0-9]*\.trycloudflare\.com' /tmp/cf.log | head -1 || true)
+  LINK=$(grep -o 'https://[-a-z0-9.]*\.trycloudflare\.com' /tmp/cf.log | head -1 || true)
   # টানেল পুরো যুক্ত হওয়ার আগে লিংক খুললে "সাইট পাওয়া যায়নি" দেখায়
   [ -n "$LINK" ] && grep -q 'Registered tunnel connection' /tmp/cf.log && break
   sleep 2
