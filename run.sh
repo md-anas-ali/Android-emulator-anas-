@@ -107,6 +107,8 @@ take_prompts() {
     id=${BASH_REMATCH[1]}
     text=${text#GEN:$id:}
     # রিপো পাবলিক, তাই প্রম্পট বা তার ফলাফল Actions log-এ ছাপা হয় না
+    # আগে জানানো যে প্রম্পট ফোনে পৌঁছেছে
+    echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/got-$id.gif"
     result=no
     bash engine.sh send "$text" </dev/null 2>&1 | grep '"job_id"' >/dev/null && result=ok
     echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/$result-$id.gif"

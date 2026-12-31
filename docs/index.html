@@ -18,7 +18,7 @@ iframe.wide{aspect-ratio:1200/956}
 <input id="p" type="password" placeholder="VNC_PASSWORD (পুরোটা)" aria-label="পাসওয়ার্ড">
 <button id="open">লিংক খুলুন</button>
 <p id="s" role="status">খোঁজা হচ্ছে…</p>
-<textarea id="q" rows="10" placeholder="প্রতি লাইনে একটি প্রম্পট (সর্বোচ্চ ১০টি)" aria-label="প্রম্পট"></textarea>
+<textarea id="q" rows="10" maxlength="2000" placeholder="একটি প্রম্পট পুরোটা এখানে দিন" aria-label="প্রম্পট"></textarea>
 <button id="send" disabled>প্রম্পট পাঠান</button>
 <p id="r" role="status"></p>
 <iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
@@ -83,25 +83,21 @@ const exists=src=>new Promise(done=>{const i=new Image();i.onload=()=>done(true)
 async function sendOne(origin,text,w){
 const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
 await fetch(origin+'/gen-'+await encrypt('GEN:'+id+':'+text,w),{mode:'no-cors',cache:'no-store'});
-for(let n=0;n<20;n++){await new Promise(t=>setTimeout(t,3000));
-for(const x of ['ok','no'])if(await exists(`${origin}/${x}-${id}.gif`))return x}
-return ''}
-send.onclick=async()=>{const list=q.value.split('\n').map(x=>x.trim()).filter(Boolean),w=p.value.trim(),total=list.length;
-if(!total)return alert('প্রম্পট লিখুন');
-if(total>10)return alert('একবারে সর্বোচ্চ ১০টি প্রম্পট দিন');
-if(list.some(x=>x.length>2000))return alert('একটি প্রম্পট ২০০০ অক্ষরের বেশি হতে পারবে না');
+let got=false;
+for(let n=0;n<40;n++){await new Promise(t=>setTimeout(t,3000));
+for(const x of ['ok','no'])if(await exists(`${origin}/${x}-${id}.gif`))return x;
+if(!got&&await exists(`${origin}/got-${id}.gif`)){got=true;r.textContent='ফোন প্রম্পট পেয়েছে, ইঞ্জিনে দেওয়া হচ্ছে…'}}
+return got?'got':''}
+send.onclick=async()=>{const text=q.value.trim(),w=p.value.trim();
+if(!text)return alert('প্রম্পট লিখুন');
 if(!w)return alert('আগে পাসওয়ার্ড লিখুন');
 if(engine!=='engine')return alert('এই run-এ ইঞ্জিন নেই। বন্ধ করে mode: engine দিয়ে নতুন run দিন।');
-send.disabled=q.readOnly=true;
+send.disabled=q.readOnly=true;r.textContent='পাঠানো হচ্ছে…';
 try{if(!await passwordOk()){r.textContent='';return}
-const origin=new URL(cur).origin;
-while(list.length){r.textContent=`পাঠানো হচ্ছে ${total-list.length+1}/${total}…`;
-const x=await sendOne(origin,list[0],w);
-if(x==='no'){r.textContent=`${total-list.length}টি জমা হয়েছে, পরেরটি ইঞ্জিন নেয়নি। বাকিগুলো ঘরে আছে। টার্মিনালে bash engine.sh log দেখুন।`;return}
-if(!x){r.textContent=`${total-list.length}টি জমা হয়েছে, পরেরটির উত্তর আসেনি। আবার পাঠানোর আগে টার্মিনালে bash engine.sh status দেখুন।`;return}
-list.shift();q.value=list.join('\n')}
-r.textContent=`${total}টি প্রম্পট ইঞ্জিনের লাইনে জমা হয়েছে।`}
-catch{r.textContent='পাঠানো যায়নি। বাকিগুলো ঘরে আছে, আবার চাপুন।'}finally{send.disabled=!cur;q.readOnly=false}};
+const x=await sendOne(new URL(cur).origin,text,w);
+if(x==='ok'){q.value='';r.textContent='প্রম্পট ইঞ্জিনের লাইনে জমা হয়েছে।'}
+else r.textContent=x==='no'?'ইঞ্জিন প্রম্পট নেয়নি। আগে calibrate না করে থাকলে টার্মিনালে bash engine.sh calibrate চালান।':x==='got'?'ফোন প্রম্পট পেয়েছে, কিন্তু ইঞ্জিন উত্তর দেয়নি। টার্মিনালে bash engine.sh log দেখুন।':'প্রম্পট ফোনে পৌঁছায়নি। নতুন run দিয়ে পেজ রিলোড করুন।'}
+catch{r.textContent='পাঠানো যায়নি, আবার চাপুন।'}finally{send.disabled=!cur;q.readOnly=false}};
 // প্রথমে GitHub API; ঘণ্টায় ৬০ বারের সীমা শেষ হলে (মোবাইল নেটে একই IP অনেকে ব্যবহার করে) বিকল্প ফাইল
 let blocked=0,newest=0;
 async function readLive(){
