@@ -57,8 +57,9 @@ jobs:
           [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::SAVE_PASSWORD অন্তত ২০ অক্ষরের দিন"; exit 1; }
           TAGS=$(gh release list --limit 100 --json tagName,isDraft -q '.[] | select(.isDraft and (.tagName | startswith("phone-"))) | .tagName' | sort -rV)
           for tag in $TAGS; do
-            # done ফাইল না থাকলে আপলোড অসম্পূর্ণ
-            gh release view "$tag" --json assets -q '.assets[].name' | grep -qx done || continue
+            # done ফাইল না থাকলে আপলোড অসম্পূর্ণ (নেটওয়ার্ক ভুল হলে run থামবে, খালি ফোন চালু হবে না)
+            names=$(gh release view "$tag" --json assets -q '.assets[].name')
+            grep -qx done <<< "$names" || continue
             gh release download "$tag" -D "$RUNNER_TEMP/phone"
             cd "$RUNNER_TEMP/phone"
             sha256sum -c --quiet done
@@ -80,9 +81,16 @@ jobs:
           force-avd-creation: false
           emulator-options: -skin 720x1560 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh
+      # Cancel করলেও পুরোনো মৃত লিংক যেন পেজে না থাকে
+      - name: Remove live link
+        if: always()
+        run: |
+          gh release delete live --cleanup-tag -y || true
+          git push -q origin --delete live-link || true
       # ফোন বন্ধ হওয়ার পর encrypt করে ভাগ ভাগ করে রাখা
       - name: Save phone
-        if: always() && env.SAVE_PASSWORD != '' && steps.open.outcome == 'success' && steps.emu.outcome != 'skipped'
+        # শুধু ঠিকভাবে বন্ধ হলে সেভ; Cancel বা ভুল হলে আগের ভালো সেভ অক্ষত থাকে
+        if: env.SAVE_PASSWORD != '' && steps.emu.outcome == 'success'
         run: |
           set -eo pipefail
           mkdir -p "$RUNNER_TEMP/save"
@@ -97,6 +105,14 @@ jobs:
           gh release create "$TAG" --draft --title "$TAG" --notes "saved phone"
           gh release upload "$TAG" part-*
           gh release upload "$TAG" done
-          # নতুনটাসহ শেষ দুটি রেখে পুরোনোগুলো মোছা
-          gh release list --limit 100 --json tagName,isDraft -q '.[] | select(.isDraft and (.tagName | startswith("phone-"))) | .tagName' \
-            | sort -rV | tail -n +3 | while read -r old; do gh release delete "$old" -y; done
+          # নতুনটাসহ শেষ দুটি সম্পূর্ণ সেভ রেখে বাকিগুলো (অসম্পূর্ণসহ) মোছা
+          tags=$(gh release list --limit 100 --json tagName,isDraft -q '.[] | select(.isDraft and (.tagName | startswith("phone-"))) | .tagName' | sort -rV)
+          kept=0
+          for old in $tags; do
+            names=$(gh release view "$old" --json assets -q '.assets[].name')
+            if [ "$kept" -lt 2 ] && grep -qx done <<< "$names"; then
+              kept=$((kept + 1))
+            else
+              gh release delete "$old" -y
+            fi
+          done

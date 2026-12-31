@@ -27,7 +27,7 @@ iframe{background:#000;width:100%;aspect-ratio:520/956;border:2px solid var(--fg
 <button id="find">লিংক খুঁজুন</button>
 </div>
 <button id="save" disabled>সেভ করে বন্ধ করুন</button>
-<a class="btn" id="stop" target="_blank" rel="noopener">এমুলেটর বন্ধ করুন (Cancel)</a>
+<a class="btn" id="stop" target="_blank" rel="noopener">সেভ ছাড়া বন্ধ করুন (Cancel)</a>
 <iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
 </main><script>
 const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||owner+'.github.io';
@@ -39,11 +39,13 @@ find.onclick=()=>{last=0;shown='';s.textContent='খোঁজা হচ্ছে
 go.onclick=()=>{let x;try{x=new URL(u.value.trim())}catch{return alert('সঠিক লিংক দিন')}
 if(x.protocol!=='https:'||!x.hostname.endsWith('.trycloudflare.com'))return alert('trycloudflare.com লিংক দিন');
 x.searchParams.set('reconnect','true');x.searchParams.set('reconnect_delay','3000');
-openFrame(cur=x.href);f.hidden=false;full.disabled=reload.disabled=tab.disabled=save.disabled=false};
-let last=0,shown='',cur='';
+auto=false;openFrame(cur=x.href);f.hidden=false;full.disabled=reload.disabled=tab.disabled=save.disabled=false};
+let last=0,shown='',cur='',auto=false;
 // আগে খালি করে তারপর লোড, যাতে কেটে যাওয়া সংযোগ নতুন করে শুরু হয়
-function openFrame(src){f.src='about:blank';setTimeout(()=>{f.src=src},200)}
-function show(link){if(link!==shown){shown=u.value=link;go.onclick()}}
+function openFrame(src){f.src='about:blank';setTimeout(()=>{if(src===cur)f.src=src},200)}
+function show(link){if(link!==shown){shown=u.value=link;go.onclick();auto=true}}
+// ফোন বন্ধ হয়ে গেলে পুরোনো ফ্রেম সরানো (হাতে বসানো লিংক থাকবে)
+function closeFrame(){if(!auto)return;auto=false;shown=cur=u.value='';f.src='about:blank';f.hidden=true;full.disabled=reload.disabled=tab.disabled=save.disabled=true}
 // শেষ লিংকটি ফোনে মনে রাখা, যাতে পেজ আবার খুললে সাথে সাথে আসে
 function recall(){try{const [l,e,m]=JSON.parse(localStorage.live);mode=m||'';if(l.startsWith('https://')&&Date.now()<e*1000){show(l);return true}}catch{}return false}
 function remember(v){try{v?localStorage.live=JSON.stringify(v):localStorage.removeItem('live')}catch{}}
@@ -57,22 +59,40 @@ if(!out.startsWith('https://'))throw 0;return out}
 document.getElementById('open').onclick=()=>{last=0;shown='';check()};
 let mode='';
 save.onclick=async()=>{
-if(!p.value)return alert('আগে পাসওয়ার্ড লিখুন');
-if(mode!=='save')return alert('এই run সেভ হবে না। SAVE_PASSWORD secret বসিয়ে নতুন run দিন।');
+if(!p.value.trim())return alert('আগে পাসওয়ার্ড লিখুন');
+if(mode==='nosave')return alert('এই run সেভ হবে না। SAVE_PASSWORD secret বসিয়ে নতুন run দিন।');
+// ভুল পাসওয়ার্ডে সংকেত কাজ করে না, তাই আগে মিলিয়ে দেখা
+let enc='';try{enc=(await readLive()).v[0]}catch{}
+if(enc){try{await decrypt(enc,p.value.trim())}catch{return alert('পাসওয়ার্ড মিলছে না।')}}
 if(!confirm('ফোন সেভ করে বন্ধ করবেন?'))return;
-const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('stop:'+p.value));
+const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('stop:'+p.value.trim()));
 const key=Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
 try{await fetch(new URL(cur).origin+'/stop-'+key,{mode:'no-cors',cache:'no-store'});
 s.textContent='সেভের সংকেত পাঠানো হয়েছে। Actions পেজে Save phone-এ ✅ আসা পর্যন্ত অপেক্ষা করুন।'}
 catch{s.textContent='সংকেত যায়নি, আবার চাপুন।'}};
+// প্রথমে GitHub API; ঘণ্টায় ৬০ বারের সীমা শেষ হলে (মোবাইল নেটে একই IP অনেকে ব্যবহার করে) বিকল্প ফাইল
+let blocked=0,newest=0;
+async function readLive(){
+if(Date.now()>blocked){try{
+const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/live`,{cache:'no-store'});
+if(r.ok)return{v:(await r.json()).body.trim().split(/\s+/)};
+if(r.status===404)return{v:[]};
+if(r.status===403||r.status===429)blocked=Math.max(r.headers.get('x-ratelimit-reset')*1000,Date.now()+60000)
+}catch{}}
+const r=await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/live-link/live.txt`,{cache:'no-store'});
+if(r.ok)return{v:(await r.text()).trim().split(/\s+/),backup:true};
+if(r.status===404)return{v:[],backup:true};
+throw 0}
 async function check(){
 if(document.hidden||Date.now()-last<30000)return;last=Date.now();
-try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/live`,{cache:'no-store'});
-if(!r.ok&&r.status!==404){s.textContent=recall()?'আগের লিংকটি দেখানো হচ্ছে।':'এখন খোঁজা যাচ্ছে না, পরে আবার চেষ্টা হবে।';return}
-const [enc,end,flag]=r.ok?(await r.json()).body.trim().split(/\s+/):[];
-if(!enc||Date.now()>end*1000){remember();s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…';return}
-if(!p.value){if(!recall())s.textContent='ফোন চালু আছে। পাসওয়ার্ড দিয়ে "লিংক খুলুন" চাপুন।';else s.textContent='আগের লিংক দেখানো হচ্ছে। নতুন run হলে পাসওয়ার্ড দিন।';return}
-let link;try{link=await decrypt(enc,p.value)}catch{s.textContent='পাসওয়ার্ড মিলছে না।';return}
+try{const {v:[enc,end,flag],backup}=await readLive();
+// বিকল্প ফাইল ৫ মিনিট পর্যন্ত পুরোনো হতে পারে, তাই তার কথায় চালু ফ্রেম সরানো হয় না
+if(!enc||Date.now()>end*1000||(backup&&+end<newest)){
+if(backup){s.textContent=recall()?'আগের লিংক দেখানো হচ্ছে।':'লিংক এখনও আসেনি। ৫ মিনিট পর্যন্ত দেরি হতে পারে, অপেক্ষা করুন।'}
+else{remember();closeFrame();s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…'}return}
+newest=+end;
+if(!p.value.trim()){if(!recall())s.textContent='ফোন চালু আছে। পাসওয়ার্ড দিয়ে "লিংক খুলুন" চাপুন।';else s.textContent='আগের লিংক দেখানো হচ্ছে। নতুন run হলে পাসওয়ার্ড দিন।';return}
+let link;try{link=await decrypt(enc,p.value.trim())}catch{s.textContent='পাসওয়ার্ড মিলছে না।';return}
 mode=flag||'';remember([link,end,flag]);show(link);
 s.textContent='ফোন চালু আছে।'}catch{recall();s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
 addEventListener('online',()=>{if(cur)openFrame(cur)});
