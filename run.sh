@@ -83,10 +83,17 @@ publish_file() {
 }
 publish_file || echo "::warning::লিংকের বিকল্প ফাইলটি রাখা যায়নি"
 
+# অটো ইঞ্জিন: ফোনের ডান পাশের টার্মিনালে চালানো হয়
+if [ "$MODE" = engine ]; then
+  bash engine.sh setup || echo "::warning::ইঞ্জিন চালু হয়নি"
+fi
+
 # পেজের "সেভ করে বন্ধ করুন" বাটন এই গোপন ঠিকানায় অনুরোধ পাঠায়, সেটা websockify-এর লগে আসে
 STOP="GET /stop-$(printf 'stop:%s' "$VNC_PASSWORD" | sha256sum | cut -c1-32)"
 END=$((SECONDS + MINUTES * 60))
 while [ $SECONDS -lt $END ] && ! grep -q "$STOP" /tmp/ws.log; do sleep 3; done
+# ফোন বন্ধের আগে ইঞ্জিন থামানো
+[ "$MODE" != engine ] || bash engine.sh stop || true
 # সেভ ছোট করতে সব app-এর cache মোছা (sign-in ও data থাকে)
 adb shell pm trim-caches 999G || true
 adb shell sync || true

@@ -1,1 +1,26 @@
-{"calibrated": false, "steps": []}
+{
+ "calibrated": false,
+ "steps": [
+  {"status": "OPENING_SHORTS", "actions": [
+    {"tap": "FILL_PLUS_BUTTON", "timeout": 60}
+  ]},
+  {"status": "OPENING_AI_PLAYGROUND", "actions": [
+    {"tap": "FILL_SPARKLE_BUTTON", "timeout": 60},
+    {"tap": "^Create video$", "timeout": 60, "expect": "Only use photos of others"}
+  ]},
+  {"status": "SUBMITTING_PROMPT", "actions": [
+    {"type": "{prompt}"},
+    {"tap": "FILL_ARROW_BUTTON", "submits": true}
+  ]},
+  {"status": "GENERATING", "actions": [
+    {"tap": "^Next$", "timeout": 900, "ignore_loading": true, "expect": "^Add details$"}
+  ]},
+  {"status": "PUBLISHING_PRIVATE", "actions": [
+    {"see": "^Private$"},
+    {"tap": "^Title$", "expect": "^Title$"},
+    {"type": " {tag}"},
+    {"see": "^Private$"},
+    {"tap": "^Upload Short$", "timeout": 60}
+  ]}
+ ]
+}

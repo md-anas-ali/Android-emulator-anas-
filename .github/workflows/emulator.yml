@@ -2,6 +2,11 @@ name: Android Emulator (test)
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "manual = শুধু ফোন, engine = অটো ভিডিও ইঞ্জিন"
+        type: choice
+        options: ["manual", "engine"]
+        default: "manual"
       url:
         description: "টেস্ট করার ওয়েবসাইট (আপনার প্রজেক্টের)"
         default: ""
@@ -26,6 +31,7 @@ jobs:
       DISPLAY: ":99"
       VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
       TEST_URL: ${{ inputs.url }}
+      MODE: ${{ inputs.mode }}
       MINUTES: ${{ inputs.minutes }}
       GH_TOKEN: ${{ github.token }}
       # git রিপোর বাইরের ফোল্ডার থেকেও gh যেন রিপো চিনতে পারে
@@ -36,6 +42,21 @@ jobs:
       - name: Check password
         run: |
           [ ${#VNC_PASSWORD} -ge 12 ] || { echo "::error::VNC_PASSWORD secret অন্তত ১২ অক্ষরের দিন"; exit 1; }
+      # সেভ না থাকলে রেকর্ড করা flow.json হারিয়ে যাবে
+      - name: Check engine settings
+        if: inputs.mode == 'engine'
+        run: |
+          [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::engine mode-এ SAVE_PASSWORD secret (অন্তত ২০ অক্ষর) লাগবে"; exit 1; }
+      - uses: actions/setup-python@v5
+        if: inputs.mode == 'engine'
+        with:
+          python-version: "3.12"
+      - name: Engine packages
+        if: inputs.mode == 'engine'
+        run: |
+          pip install -r video-queue/requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y xterm
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -47,7 +68,8 @@ jobs:
           sudo apt-get install -y xvfb x11vnc novnc websockify libpulse0 openbox
           curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x cloudflared
-          Xvfb :99 -screen 0 520x956x24 >/dev/null 2>&1 &
+          W=520; [ "${{ inputs.mode }}" != "engine" ] || W=1200
+          Xvfb :99 -screen 0 ${W}x956x24 >/dev/null 2>&1 &
           # জানালার উপরে বাঁ দিকে বন্ধ করার (X) বাটন রাখতে window manager
           mkdir -p ~/.config/openbox
           sed 's|<titleLayout>.*</titleLayout>|<titleLayout>CL</titleLayout>|' /etc/xdg/openbox/rc.xml > ~/.config/openbox/rc.xml
@@ -100,6 +122,10 @@ jobs:
       - name: Run emulator
         id: emu
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         with:
           api-level: 34
           arch: x86_64
