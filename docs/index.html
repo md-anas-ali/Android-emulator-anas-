@@ -6,50 +6,41 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Hind Siliguri",system-ui,sans-serif}
 main{max-width:30rem;margin:auto;padding:2rem 1.25rem}
 a.btn,button{display:block;width:100%;box-sizing:border-box;padding:.8rem;margin:.6rem 0;border:0;border-radius:.6rem;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
-input{width:100%;box-sizing:border-box;padding:.7rem;font:inherit}
+input,textarea{width:100%;box-sizing:border-box;padding:.7rem;font:inherit;border:1px solid var(--fg);border-radius:.6rem}
+textarea{resize:vertical}
+button:disabled{opacity:.45;cursor:default}
 #bar{display:grid;grid-template-columns:1fr 1fr;gap:0 .6rem}
 iframe{background:#000;width:100%;aspect-ratio:520/956;border:2px solid var(--fg);border-radius:1.2rem;margin-top:1rem}
+iframe.wide{aspect-ratio:1200/956}
 </style></head><body><main>
 <h1>টেস্ট ফোন</h1>
-<p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
 <a class="btn" id="run" target="_blank" rel="noopener">এমুলেটর চালু করুন</a>
-<p>পাসওয়ার্ড একবার ঠিকভাবে দিলে এই ব্রাউজারে মনে থাকবে (শুধু নিজের ফোনে ব্যবহার করুন)।</p>
-<p>২. এই পেজে ফিরে আসুন। কয়েক মিনিট পর পাসওয়ার্ড লিখে <b>লিংক খুলুন</b> চাপুন।</p>
 <input id="p" type="password" placeholder="VNC_PASSWORD (পুরোটা)" aria-label="পাসওয়ার্ড">
 <button id="open">লিংক খুলুন</button>
-<button id="forget">পাসওয়ার্ড ভুলে যান</button>
 <p id="s" role="status">খোঁজা হচ্ছে…</p>
-<p>আগে থেকে লিংক থাকলে হাতে বসাতে পারেন:</p>
-<input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
-<button id="go">ফোন দেখুন</button>
+<textarea id="q" rows="4" maxlength="2000" placeholder="এখানে প্রম্পট লিখুন" aria-label="প্রম্পট"></textarea>
+<button id="send" disabled>প্রম্পট পাঠান</button>
+<p id="r" role="status"></p>
+<iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
 <div id="bar">
 <button id="full" disabled>ফুলস্ক্রিন</button>
-<button id="reload" disabled>ফোন রিলোড</button>
-<button id="tab" disabled>নতুন ট্যাবে খুলুন</button>
-<button id="find">লিংক খুঁজুন</button>
-</div>
 <button id="save" disabled>সেভ করে বন্ধ করুন</button>
-<a class="btn" id="stop" target="_blank" rel="noopener">সেভ ছাড়া বন্ধ করুন (Cancel)</a>
-<iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
+</div>
 </main><script>
 const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||owner+'.github.io';
-run.href=stop.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
-full.onclick=()=>f.requestFullscreen?f.requestFullscreen().catch(()=>tab.onclick()):tab.onclick();
-reload.onclick=()=>openFrame(cur);
-tab.onclick=()=>window.open(cur,'_blank','noopener');
-find.onclick=()=>{last=0;shown='';s.textContent='খোঁজা হচ্ছে…';check()};
-go.onclick=()=>{let x;try{x=new URL(u.value.trim())}catch{return alert('সঠিক লিংক দিন')}
-if(x.protocol!=='https:'||!x.hostname.endsWith('.trycloudflare.com'))return alert('trycloudflare.com লিংক দিন');
-x.searchParams.set('reconnect','true');x.searchParams.set('reconnect_delay','3000');
-auto=false;openFrame(cur=x.href);f.hidden=false;full.disabled=reload.disabled=tab.disabled=save.disabled=false};
-let last=0,shown='',cur='',auto=false;
+run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
+full.onclick=()=>{const tab=()=>window.open(cur,'_blank','noopener');f.requestFullscreen?f.requestFullscreen().catch(tab):tab()};
+let last=0,shown='',cur='',mode='',engine='';
+function enable(on){full.disabled=save.disabled=send.disabled=!on}
 // আগে খালি করে তারপর লোড, যাতে কেটে যাওয়া সংযোগ নতুন করে শুরু হয়
-function openFrame(src){f.src='about:blank';setTimeout(()=>{if(src!==cur)return;const w=p.value.trim();f.src=auto&&w?src+'#password='+encodeURIComponent(w):src},200)}
-function show(link){if(link!==shown){shown=u.value=link;go.onclick();auto=true}}
-// ফোন বন্ধ হয়ে গেলে পুরোনো ফ্রেম সরানো (হাতে বসানো লিংক থাকবে)
-function closeFrame(){if(!auto)return;auto=false;shown=cur=u.value='';f.src='about:blank';f.hidden=true;full.disabled=reload.disabled=tab.disabled=save.disabled=true}
+function openFrame(src){f.src='about:blank';setTimeout(()=>{if(src!==cur)return;const w=p.value.trim();f.src=w?src+'#password='+encodeURIComponent(w):src},200)}
+function show(link){if(link===shown)return;const x=new URL(link);
+x.searchParams.set('reconnect','true');x.searchParams.set('reconnect_delay','3000');
+shown=link;f.classList.toggle('wide',engine==='engine');f.hidden=false;enable(true);openFrame(cur=x.href)}
+// ফোন বন্ধ হয়ে গেলে পুরোনো ফ্রেম সরানো
+function closeFrame(){shown=cur='';f.src='about:blank';f.hidden=true;enable(false)}
 // শেষ লিংকটি ফোনে মনে রাখা, যাতে পেজ আবার খুললে সাথে সাথে আসে
-function recall(){try{const [l,e,m]=JSON.parse(localStorage.live);mode=m||'';if(l.startsWith('https://')&&Date.now()<e*1000){show(l);return true}}catch{}return false}
+function recall(){try{const [l,e,m,g]=JSON.parse(localStorage.live);mode=m||'';engine=g||'';if(l.startsWith('https://')&&Date.now()<e*1000){show(l);return true}}catch{}return false}
 function remember(v){try{v?localStorage.live=JSON.stringify(v):localStorage.removeItem('live')}catch{}}
 // encrypt করা লিংক পাসওয়ার্ড দিয়ে খোলা
 async function decrypt(b,pw){const d=Uint8Array.from(atob(b),c=>c.charCodeAt(0));
@@ -65,19 +56,42 @@ async function runStatus(){try{
 const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/emulator.yml/runs?per_page=1`,{cache:'no-store'});
 if(!r.ok)return;const x=(await r.json()).workflow_runs[0];
 s.textContent=x&&x.status!=='completed'?'run চলছে, তবে এখন লিংক নেই। চালু হতে ৫–১৫ মিনিট লাগে, পেজ খোলা রাখুন। বন্ধ হয়ে সেভ হওয়ার সময়ও এমন দেখায়।':'এখন কোনো run চলছে না। আগে "এমুলেটর চালু করুন" চেপে Run workflow দিন।'}catch{}}
-let mode='';
 save.onclick=async()=>{
 if(!p.value.trim())return alert('আগে পাসওয়ার্ড লিখুন');
 if(mode==='nosave')return alert('এই run সেভ হবে না। SAVE_PASSWORD secret বসিয়ে নতুন run দিন।');
-// ভুল পাসওয়ার্ডে সংকেত কাজ করে না, তাই আগে মিলিয়ে দেখা
-let enc='';try{enc=(await readLive()).v[0]}catch{}
-if(enc){try{await decrypt(enc,p.value.trim())}catch{return alert('পাসওয়ার্ড মিলছে না।')}}
+if(!await passwordOk())return;
 if(!confirm('ফোন সেভ করে বন্ধ করবেন?'))return;
 const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('stop:'+p.value.trim()));
 const key=Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
 try{await fetch(new URL(cur).origin+'/stop-'+key,{mode:'no-cors',cache:'no-store'});
 s.textContent='সেভের সংকেত পাঠানো হয়েছে। Actions পেজে Save phone-এ ✅ আসা পর্যন্ত অপেক্ষা করুন।'}
 catch{s.textContent='সংকেত যায়নি, আবার চাপুন।'}};
+// ভুল পাসওয়ার্ডে সংকেত কাজ করে না, তাই আগে মিলিয়ে দেখা
+async function passwordOk(){let enc='';try{enc=(await readLive()).v[0]}catch{}
+if(enc){try{await decrypt(enc,p.value.trim())}catch{alert('পাসওয়ার্ড মিলছে না।');return false}}return true}
+// প্রম্পট encrypt করা (run.sh-এর openssl যেভাবে খোলে সেভাবে)
+async function encrypt(text,pw){const salt=crypto.getRandomValues(new Uint8Array(8));
+const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+const x=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,384);
+const a=await crypto.subtle.importKey('raw',x.slice(0,32),'AES-CBC',false,['encrypt']);
+const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-CBC',iv:x.slice(32)},a,new TextEncoder().encode(text)));
+const all=[...new TextEncoder().encode('Salted__'),...salt,...c];
+return btoa(String.fromCharCode(...all)).replace(/\+/g,'-').replace(/\//g,'_')}
+// ফোন উত্তর হিসেবে ছোট একটা ছবি রাখে: ok- অথবা no-
+const exists=src=>new Promise(done=>{const i=new Image();i.onload=()=>done(true);i.onerror=()=>done(false);i.src=src+'?t='+Date.now()});
+send.onclick=async()=>{const text=q.value.trim(),w=p.value.trim();
+if(!text)return alert('প্রম্পট লিখুন');
+if(!w)return alert('আগে পাসওয়ার্ড লিখুন');
+if(engine!=='engine')return alert('এই run-এ ইঞ্জিন নেই। বন্ধ করে mode: engine দিয়ে নতুন run দিন।');
+send.disabled=true;r.textContent='পাঠানো হচ্ছে…';
+try{if(!await passwordOk()){r.textContent='';return}
+const origin=new URL(cur).origin,id=Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+await fetch(origin+'/gen-'+await encrypt('GEN:'+id+':'+text,w),{mode:'no-cors',cache:'no-store'});
+for(let n=0;n<20;n++){await new Promise(t=>setTimeout(t,3000));
+if(await exists(`${origin}/ok-${id}.gif`)){r.textContent='প্রম্পট ইঞ্জিনের লাইনে জমা হয়েছে।';q.value='';return}
+if(await exists(`${origin}/no-${id}.gif`)){r.textContent='ইঞ্জিন প্রম্পট নেয়নি। ফোনের পাশের টার্মিনালে bash engine.sh log দেখুন। আগে কখনও না করলে bash engine.sh calibrate চালান।';return}}
+r.textContent='উত্তর আসেনি। আবার পাঠানোর আগে টার্মিনালে bash engine.sh status দেখুন।'}
+catch{r.textContent='পাঠানো যায়নি, আবার চাপুন।'}finally{send.disabled=!cur}};
 // প্রথমে GitHub API; ঘণ্টায় ৬০ বারের সীমা শেষ হলে (মোবাইল নেটে একই IP অনেকে ব্যবহার করে) বিকল্প ফাইল
 let blocked=0,newest=0;
 async function readLive(){
@@ -93,7 +107,7 @@ if(r.status===404)return{v:[],backup:true};
 throw 0}
 async function check(){
 if(document.hidden||Date.now()-last<30000)return;last=Date.now();
-try{const {v:[enc,end,flag],backup}=await readLive();
+try{const {v:[enc,end,flag,kind],backup}=await readLive();
 // বিকল্প ফাইল ৫ মিনিট পর্যন্ত পুরোনো হতে পারে, তাই তার কথায় চালু ফ্রেম সরানো হয় না
 if(!enc||Date.now()>end*1000||(backup&&+end<newest)){
 noLink=true;
@@ -102,10 +116,9 @@ else{remember();closeFrame();s.textContent='এখনও চালু হয়�
 newest=+end;noLink=false;
 if(!p.value.trim()){if(!recall())s.textContent='ফোন চালু আছে। পাসওয়ার্ড দিয়ে "লিংক খুলুন" চাপুন।';else s.textContent='আগের লিংক দেখানো হচ্ছে। নতুন run হলে পাসওয়ার্ড দিন।';return}
 let link;try{link=await decrypt(enc,p.value.trim())}catch{s.textContent='পাসওয়ার্ড মিলছে না।';return}
-mode=flag||'';remember([link,end,flag]);try{localStorage.pw=p.value.trim()}catch{}show(link);
+mode=flag||'';engine=kind||'';remember([link,end,flag,engine]);try{localStorage.pw=p.value.trim()}catch{}show(link);
 s.textContent='ফোন চালু আছে।'}catch{recall();s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
 addEventListener('online',()=>{if(cur)openFrame(cur)});
-forget.onclick=()=>{try{localStorage.removeItem('pw');localStorage.removeItem('live')}catch{}location.reload()};
 try{p.value=localStorage.pw||''}catch{}
 recall();check();setInterval(check,70000);document.addEventListener('visibilitychange',check);
 </script></body></html>

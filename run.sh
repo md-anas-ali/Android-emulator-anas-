@@ -48,7 +48,10 @@ adb shell wm density 300 || true
 read -r VNC_PASSWORD <<< "$VNC_PASSWORD"
 x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpass >/dev/null 2>&1
 x11vnc -display :99 -rfbauth /tmp/vncpass -localhost -forever -shared -noxdamage -wait 10 -defer 10 -bg >/dev/null
-websockify --verbose --web /usr/share/novnc 6080 localhost:5900 >/tmp/ws.log 2>&1 &
+# পেজকে প্রম্পটের উত্তর দিতে novnc-র নিজস্ব কপি ফোল্ডার
+mkdir -p /tmp/web
+ln -sf /usr/share/novnc/* /tmp/web/
+websockify --verbose --web /tmp/web 6080 localhost:5900 >/tmp/ws.log 2>&1 &
 ./cloudflared tunnel --url http://localhost:6080 >/tmp/cf.log 2>&1 &
 
 LINK=""
@@ -70,7 +73,7 @@ drop_live() {
 }
 drop_live
 trap drop_live EXIT
-NOTE="$ENC $(($(date +%s) + MINUTES * 60)) $([ -n "$SAVE_PASSWORD" ] && echo save || echo nosave)"
+NOTE="$ENC $(($(date +%s) + MINUTES * 60)) $([ -n "$SAVE_PASSWORD" ] && echo save || echo nosave) ${MODE:-manual}"
 gh release create live --latest=false --title "Live link" --notes "$NOTE" \
   || echo "::warning::লিংকটি Release-এ রাখা যায়নি"
 # বিকল্প পথ: GitHub API-র সীমা শেষ হলে পেজ এই ফাইল থেকে লিংক পড়ে
@@ -91,7 +94,28 @@ fi
 # পেজের "সেভ করে বন্ধ করুন" বাটন এই গোপন ঠিকানায় অনুরোধ পাঠায়, সেটা websockify-এর লগে আসে
 STOP="GET /stop-$(printf 'stop:%s' "$VNC_PASSWORD" | sha256sum | cut -c1-32)"
 END=$((SECONDS + MINUTES * 60))
-while [ $SECONDS -lt $END ] && ! grep -q "$STOP" /tmp/ws.log; do sleep 3; done
+
+# পেজের প্রম্পট ঘর থেকে আসা অনুরোধ (VNC_PASSWORD দিয়ে encrypt করা)
+declare -A SEEN
+take_prompts() {
+  local data text id result
+  while read -r data; do
+    [ -z "${SEEN[$data]:-}" ] || continue
+    SEEN[$data]=1
+    text=$(printf %s "$data" | tr '_-' '/+' | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -base64 -A -pass env:VNC_PASSWORD 2>/dev/null | tr -d '\0') || continue
+    [[ $text =~ ^GEN:([0-9a-f]{16}): ]] || continue
+    id=${BASH_REMATCH[1]}
+    text=${text#GEN:$id:}
+    # রিপো পাবলিক, তাই প্রম্পট বা তার ফলাফল Actions log-এ ছাপা হয় না
+    result=no
+    bash engine.sh send "$text" </dev/null 2>&1 | grep '"job_id"' >/dev/null && result=ok
+    echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/$result-$id.gif"
+  done < <(grep -o 'GET /gen-[A-Za-z0-9_=-]*' /tmp/ws.log | cut -d- -f2- || true)
+}
+while [ $SECONDS -lt $END ] && ! grep -q "$STOP" /tmp/ws.log; do
+  [ "$MODE" != engine ] || take_prompts
+  sleep 3
+done
 # ফোন বন্ধের আগে ইঞ্জিন থামানো
 [ "$MODE" != engine ] || bash engine.sh stop || true
 # সেভ ছোট করতে সব app-এর cache মোছা (sign-in ও data থাকে)
