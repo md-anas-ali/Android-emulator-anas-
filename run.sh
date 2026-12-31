@@ -10,7 +10,10 @@ fi
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
 
 # লেগ কমাতে ফোনের রেজোলিউশন কমানো (সফটওয়্যারে কম পিক্সেল আঁকতে হয়)
-adb shell wm size 720x1560 || true
+adb shell wm size reset || true
+# স্ক্রিন নিজে থেকে বন্ধ (কালো) হওয়া ঠেকানো
+adb shell settings put system screen_off_timeout 3600000 || true
+adb shell svc power stayon true || true
 adb shell wm density 300 || true
 
 x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpass >/dev/null 2>&1

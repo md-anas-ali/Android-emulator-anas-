@@ -78,7 +78,7 @@ jobs:
           ram-size: 4096M
           avd-name: test
           force-avd-creation: false
-          emulator-options: -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -skin 720x1560 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh
       # ফোন বন্ধ হওয়ার পর encrypt করে ভাগ ভাগ করে রাখা
       - name: Save phone
