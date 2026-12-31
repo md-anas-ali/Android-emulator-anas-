@@ -14,7 +14,24 @@ def center(n):
     if len(v) == 4 and v[2] > v[0] >= 0 and v[3] > v[1] >= 0: return (v[0] + v[2]) // 2, (v[1] + v[3]) // 2
 
 def find(xml, pattern, usable=False):
-    """First visible node matching pattern ('id:' prefix = resource-id). usable also requires enabled."""
+    """First visible node matching pattern. 'a || b' tries a, then b.
+    'id:' = resource-id; 'area:x1,y1,x2,y2' = clickable node whose centre is in that
+    part of the screen (0-1), lowest and rightmost first (for unlabeled icons)."""
+    for p in pattern.split(" || "):
+        n = _find(xml, p, usable)
+        if n is not None: return n
+
+def _find(xml, pattern, usable):
+    if pattern.startswith("area:"):
+        x1, y1, x2, y2 = map(float, pattern[5:].split(","))
+        seen = [(n, center(n)) for n in nodes(xml)]
+        boxes = [list(map(int, re.findall(r"-?\d+", n.get("bounds", "")))) for n, _ in seen]
+        w = max((b[2] for b in boxes if len(b) == 4), default=1)
+        h = max((b[3] for b in boxes if len(b) == 4), default=1)
+        hits = [(c[1], c[0], n) for n, c in seen if c and n.get("clickable") == "true"
+                and x1 <= c[0] / w <= x2 and y1 <= c[1] / h <= y2
+                and not (usable and n.get("enabled") == "false")]
+        return max(hits, key=lambda t: t[:2])[2] if hits else None
     by_id = pattern.startswith("id:"); rx = pattern.removeprefix("id:")
     for n in nodes(xml):
         values = [n.get("resource-id")] if by_id else [n.get("text"), n.get("content-desc")]

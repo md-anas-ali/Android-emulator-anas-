@@ -5,7 +5,8 @@ cd "$(dirname "$0")/video-queue" || exit 1
 export DATA_DIR="${DATA_DIR:-$HOME/.android/avd/test.avd/engine}"
 export FLOW_FILE="$DATA_DIR/flow.json"
 mkdir -p "$DATA_DIR"
-[ -f "$FLOW_FILE" ] || cp flow.json "$FLOW_FILE"
+# আগে calibrate করা না থাকলে তৈরি flow বসানো হয়
+grep -qs '"calibrated": *true' "$FLOW_FILE" || cp flow.json "$FLOW_FILE"
 [ -s "$DATA_DIR/key" ] || python -c 'import secrets;print(secrets.token_hex(24))' > "$DATA_DIR/key"
 KEY=$(cat "$DATA_DIR/key")
 export CLIENT_KEYS="me:$KEY" OPERATOR_KEY="$KEY"

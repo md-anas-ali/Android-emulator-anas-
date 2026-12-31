@@ -1,26 +1,67 @@
 {
- "calibrated": false,
+ "calibrated": true,
+ "dialogs": "^(Got it|Not now|No thanks|Continue|While using the app|Allow)$",
  "steps": [
-  {"status": "OPENING_SHORTS", "actions": [
-    {"tap": "FILL_PLUS_BUTTON", "timeout": 60}
-  ]},
-  {"status": "OPENING_AI_PLAYGROUND", "actions": [
-    {"tap": "FILL_SPARKLE_BUTTON", "timeout": 60},
-    {"tap": "^Create video$", "timeout": 60, "expect": "Only use photos of others"}
-  ]},
-  {"status": "SUBMITTING_PROMPT", "actions": [
-    {"type": "{prompt}"},
-    {"tap": "FILL_ARROW_BUTTON", "submits": true}
-  ]},
-  {"status": "GENERATING", "actions": [
-    {"tap": "^Next$", "timeout": 900, "ignore_loading": true, "expect": "^Add details$"}
-  ]},
-  {"status": "PUBLISHING_PRIVATE", "actions": [
-    {"see": "^Private$"},
-    {"tap": "^Title$", "expect": "^Title$"},
-    {"type": " {tag}"},
-    {"see": "^Private$"},
-    {"tap": "^Upload Short$", "timeout": 60}
-  ]}
+  {
+   "status": "OPENING_SHORTS",
+   "actions": [
+    {
+     "tap": "^Create$ || area:0.4,0.88,0.7,0.97",
+     "timeout": 90
+    }
+   ]
+  },
+  {
+   "status": "OPENING_AI_PLAYGROUND",
+   "actions": [
+    {
+     "tap": "AI playground|^Create with AI$ || area:0.82,0.03,1,0.14",
+     "timeout": 90,
+     "ignore_loading": true,
+     "expect": "^AI playground$"
+    },
+    {
+     "tap": "^Create video$",
+     "timeout": 60,
+     "expect": "Only use photos of others"
+    }
+   ]
+  },
+  {
+   "status": "SUBMITTING_PROMPT",
+   "actions": [
+    {
+     "type": "{prompt}"
+    },
+    {
+     "tap": "^(Send|Submit|Generate|Create)$ || area:0.8,0.35,1,0.97",
+     "submits": true,
+     "ignore_loading": true
+    }
+   ]
+  },
+  {
+   "status": "GENERATING",
+   "actions": [
+    {
+     "tap": "^Next$",
+     "timeout": 900,
+     "ignore_loading": true,
+     "expect": "^Add details$"
+    }
+   ]
+  },
+  {
+   "status": "PUBLISHING_PRIVATE",
+   "actions": [
+    {
+     "see": "^Private$|Visibility.*Private"
+    },
+    {
+     "tap": "^Upload Short$",
+     "timeout": 60
+    }
+   ]
+  }
  ]
 }
