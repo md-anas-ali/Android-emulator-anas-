@@ -37,6 +37,8 @@ adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.
 
 # স্ক্রিনের সাইজ emulator-এর skin অনুযায়ী রাখা (সেভ করা ফোনে পুরোনো সাইজ থাকলে মুছে যায়)
 adb shell wm size reset || true
+# ৭ দিন ব্যবহার না হলেও adb অনুমতি যেন বাতিল না হয়
+adb shell settings put global adb_allowed_connection_time 0 || true
 # স্ক্রিন নিজে থেকে বন্ধ (কালো) হওয়া ঠেকানো
 adb shell settings put system screen_off_timeout 3600000 || true
 adb shell svc power stayon true || true
