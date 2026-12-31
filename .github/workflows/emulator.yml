@@ -42,25 +42,25 @@ jobs:
           chmod +x cloudflared
           Xvfb :99 -screen 0 520x956x24 >/dev/null 2>&1 &
       # SAVE_PASSWORD secret থাকলে আগের ফোন ফিরিয়ে আনা
-      - name: Get saved phone
-        if: env.SAVE_PASSWORD != ''
-        uses: actions/cache/restore@v4
-        with:
-          path: phone.enc
-          key: phone-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: phone-
+      # সেভ করা ফোন থাকে draft Release-এ (শুধু রিপোতে লেখার অনুমতি থাকলে দেখা যায়)
       - name: Open saved phone
         id: open
         run: |
-          set -o pipefail
-          if [ -n "$SAVE_PASSWORD" ]; then
-            [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::SAVE_PASSWORD অন্তত ২০ অক্ষরের দিন"; exit 1; }
-          fi
+          set -eo pipefail
           mkdir -p "$HOME/.android/avd"
-          if [ -f phone.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SAVE_PASSWORD -in phone.enc | tar -xz -C "$HOME/.android/avd"
-            rm phone.enc
-          fi
+          [ -n "$SAVE_PASSWORD" ] || exit 0
+          [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::SAVE_PASSWORD অন্তত ২০ অক্ষরের দিন"; exit 1; }
+          TAGS=$(gh release list --limit 100 --json tagName,isDraft -q '.[] | select(.isDraft and (.tagName | startswith("phone-"))) | .tagName' | sort -rV)
+          for tag in $TAGS; do
+            # done ফাইল না থাকলে আপলোড অসম্পূর্ণ
+            gh release view "$tag" --json assets -q '.assets[].name' | grep -qx done || continue
+            gh release download "$tag" -D "$RUNNER_TEMP/phone"
+            cd "$RUNNER_TEMP/phone"
+            sha256sum -c --quiet done
+            cat part-* | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SAVE_PASSWORD | tar -xz -C "$HOME/.android/avd"
+            rm -rf "$RUNNER_TEMP/phone"
+            break
+          done
       - name: Run emulator
         id: emu
         uses: reactivecircus/android-emulator-runner@v2
@@ -75,18 +75,23 @@ jobs:
           force-avd-creation: false
           emulator-options: -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh
-      # ফোন বন্ধ হওয়ার পর encrypt করে রাখা
-      - name: Pack phone
-        id: pack
+      # ফোন বন্ধ হওয়ার পর encrypt করে ভাগ ভাগ করে রাখা
+      - name: Save phone
         if: always() && env.SAVE_PASSWORD != '' && steps.open.outcome == 'success' && steps.emu.outcome != 'skipped'
         run: |
-          set -o pipefail
+          set -eo pipefail
+          mkdir -p "$RUNNER_TEMP/save"
           cd "$HOME/.android/avd"
           find test.avd -name '*.lock' -prune -exec rm -rf {} +
-          tar -S --exclude=test.avd/snapshots -cz test.avd test.ini | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:SAVE_PASSWORD -out "$GITHUB_WORKSPACE/phone.enc"
-      - name: Save phone
-        if: always() && steps.pack.outcome == 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: phone.enc
-          key: phone-${{ github.run_id }}-${{ github.run_attempt }}
+          tar -S --exclude=test.avd/snapshots -cz test.avd test.ini \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:SAVE_PASSWORD \
+            | split -b 1900M - "$RUNNER_TEMP/save/part-"
+          cd "$RUNNER_TEMP/save"
+          sha256sum part-* > done
+          TAG="phone-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$TAG" --draft --title "$TAG" --notes "saved phone"
+          gh release upload "$TAG" part-*
+          gh release upload "$TAG" done
+          # নতুনটাসহ শেষ দুটি রেখে পুরোনোগুলো মোছা
+          gh release list --limit 100 --json tagName,isDraft -q '.[] | select(.isDraft and (.tagName | startswith("phone-"))) | .tagName' \
+            | sort -rV | tail -n +3 | while read -r old; do gh release delete "$old" -y; done
