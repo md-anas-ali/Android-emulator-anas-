@@ -14,8 +14,10 @@ iframe{background:#000;width:100%;aspect-ratio:510/956;border:2px solid var(--fg
 <p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
 <a class="btn" id="run" target="_blank" rel="noopener">এমুলেটর চালু করুন</a>
 <p>২. এই পেজে ফিরে আসুন। কয়েক মিনিট পর ফোনটি নিজে থেকেই দেখা যাবে।</p>
+<input id="p" type="password" placeholder="VNC_PASSWORD (পুরোটা)" aria-label="পাসওয়ার্ড">
+<button id="open">লিংক খুলুন</button>
 <p id="s" role="status">খোঁজা হচ্ছে…</p>
-<p>না এলে লিংকটি হাতে বসান:</p>
+<p>আগে থেকে লিংক থাকলে হাতে বসাতে পারেন:</p>
 <input id="u" type="url" placeholder="https://….trycloudflare.com/vnc.html?…" aria-label="এমুলেটর লিংক">
 <button id="go">ফোন দেখুন</button>
 <div id="bar">
@@ -44,12 +46,22 @@ function show(link){if(link!==shown){shown=u.value=link;go.onclick()}}
 // শেষ লিংকটি ফোনে মনে রাখা, যাতে পেজ আবার খুললে সাথে সাথে আসে
 function recall(){try{const [l,e]=JSON.parse(localStorage.live);if(Date.now()<e*1000){show(l);return true}}catch{}return false}
 function remember(v){try{v?localStorage.live=JSON.stringify(v):localStorage.removeItem('live')}catch{}}
+// encrypt করা লিংক পাসওয়ার্ড দিয়ে খোলা
+async function decrypt(b,pw){const d=Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+const x=await crypto.subtle.deriveBits({name:'PBKDF2',salt:d.slice(8,16),iterations:600000,hash:'SHA-256'},k,384);
+const a=await crypto.subtle.importKey('raw',x.slice(0,32),'AES-CBC',false,['decrypt']);
+const out=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv:x.slice(32)},a,d.slice(16)));
+if(!out.startsWith('https://'))throw 0;return out}
+document.getElementById('open').onclick=()=>{last=0;shown='';check()};
 async function check(){
 if(document.hidden||Date.now()-last<30000)return;last=Date.now();
 try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/live`,{cache:'no-store'});
 if(!r.ok&&r.status!==404){s.textContent=recall()?'আগের লিংকটি দেখানো হচ্ছে।':'এখন খোঁজা যাচ্ছে না, পরে আবার চেষ্টা হবে।';return}
-const [link,end]=r.ok?(await r.json()).body.trim().split(/\s+/):[];
-if(!link||Date.now()>end*1000){remember();s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…';return}
+const [enc,end]=r.ok?(await r.json()).body.trim().split(/\s+/):[];
+if(!enc||Date.now()>end*1000){remember();s.textContent='এখনও চালু হয়নি, অপেক্ষা করা হচ্ছে…';return}
+if(!p.value){if(!recall())s.textContent='ফোন চালু আছে। পাসওয়ার্ড দিয়ে "লিংক খুলুন" চাপুন।';else s.textContent='আগের লিংক দেখানো হচ্ছে। নতুন run হলে পাসওয়ার্ড দিন।';return}
+let link;try{link=await decrypt(enc,p.value)}catch{s.textContent='পাসওয়ার্ড মিলছে না।';return}
 remember([link,end]);show(link);
 s.textContent='ফোন চালু আছে।'}catch{recall();s.textContent='ইন্টারনেট সংযোগ দেখুন।'}}
 addEventListener('online',()=>{if(cur)openFrame(cur)});

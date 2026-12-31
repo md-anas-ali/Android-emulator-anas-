@@ -26,7 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check password
-        run: test -n "$VNC_PASSWORD" || { echo "::error::VNC_PASSWORD secret যোগ করুন"; exit 1; }
+        run: |
+          [ ${#VNC_PASSWORD} -ge 12 ] || { echo "::error::VNC_PASSWORD secret অন্তত ১২ অক্ষরের দিন"; exit 1; }
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

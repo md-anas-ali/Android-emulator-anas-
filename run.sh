@@ -32,14 +32,14 @@ for i in $(seq 60); do
 done
 [ -n "$LINK" ] || { cat /tmp/cf.log; exit 1; }
 FULL="$LINK/vnc.html?autoconnect=true&resize=scale"
-echo "::notice title=Emulator link::$FULL"
-echo "### [📱 এমুলেটর খুলুন]($FULL)" >> "$GITHUB_STEP_SUMMARY"
+# রিপো পাবলিক, তাই লিংকটি পাসওয়ার্ড দিয়ে encrypt করা হয়; লগে খোলা লিংক লেখা হয় না
+ENC=$(printf %s "$FULL" | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -salt -base64 -A -pass env:VNC_PASSWORD)
 # কন্ট্রোল পেজের জন্য লিংকটি "live" নামের Release-এ রাখা (লিংক ও শেষ হওয়ার সময়)
 drop_live() { gh release delete live --cleanup-tag -y >/dev/null 2>&1 || true; }
 drop_live
 trap drop_live EXIT
-gh release create live --latest=false --title "Live link" --notes "$FULL $(($(date +%s) + MINUTES * 60))" \
-  || echo "::warning::লিংকটি পেজে পাঠানো যায়নি, লগ থেকে কপি করুন"
+gh release create live --latest=false --title "Live link" --notes "$ENC $(($(date +%s) + MINUTES * 60))" \
+  || echo "::warning::লিংকটি পেজে পাঠানো যায়নি, আবার run দিন"
 
 sleep $((MINUTES * 60))
 drop_live
