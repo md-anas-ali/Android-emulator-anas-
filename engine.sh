@@ -31,7 +31,7 @@ uvicorn.run(server.app,host="127.0.0.1",port=int(os.getenv("PORT","8000")))' >>"
 stop() { running && kill "$(cat $PID)"; rm -f $PID; }
 keyboard() {
   # নির্দিষ্ট commit ও checksum, যাতে ফাইল বদলে গেলে ইনস্টল না হয়
-  curl -fsSL -o /tmp/adbkeyboard.apk https://raw.githubusercontent.com/senzhk/ADBKeyBoard/d7b27288bc8c1c8348a79ea6896bd7352c30a9fc/ADBKeyboard.apk &&
+  { [ -f /tmp/adbkeyboard.apk ] || curl -fsSL -o /tmp/adbkeyboard.apk https://raw.githubusercontent.com/senzhk/ADBKeyBoard/d7b27288bc8c1c8348a79ea6896bd7352c30a9fc/ADBKeyboard.apk; } &&
   echo "e698adea5633135a067b038f9a0cf41baa4de09888713a81593fb2b9682cdc59  /tmp/adbkeyboard.apk" | sha256sum -c --quiet &&
   adb install -r /tmp/adbkeyboard.apk &&
   adb shell ime enable com.android.adbkeyboard/.AdbIME &&
