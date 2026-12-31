@@ -74,7 +74,7 @@ jobs:
             cat part-* | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SAVE_PASSWORD | tar -xz -C "$HOME/.android/avd"
             rm -rf "$RUNNER_TEMP/phone"
             # আগের machine-এর lock ও hardware ফাইল মুছলে emulator নতুন করে বানায়
-            find "$HOME/.android/avd" \( -name '*.lock' -o -name hardware-qemu.ini \) -prune -exec rm -rf {} +
+            find "$HOME/.android/avd" \( -name '*.lock' -o -name hardware-qemu.ini -o -name 'cache.img*' \) -prune -exec rm -rf {} +
             break
           done
       # boot আটকালে কোথায় আটকেছে তা log-এ দেখা (ফোনের ভেতরের তথ্য ছাপা হয় না)
@@ -124,7 +124,7 @@ jobs:
           ls -la "$HOME/.android/avd" "$HOME/.config/.android/avd" || true
           cd "$HOME/.android/avd"
           find test.avd -name '*.lock' -prune -exec rm -rf {} +
-          tar -S --exclude=test.avd/snapshots -cz test.avd test.ini \
+          tar -S --exclude=test.avd/snapshots --exclude='test.avd/cache.img*' -cz test.avd test.ini \
             | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:SAVE_PASSWORD \
             | split -b 1900M - "$RUNNER_TEMP/save/part-"
           cd "$RUNNER_TEMP/save"

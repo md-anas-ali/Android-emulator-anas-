@@ -66,5 +66,7 @@ publish_file || echo "::warning::লিংকের বিকল্প ফাই
 STOP="GET /stop-$(printf 'stop:%s' "$VNC_PASSWORD" | sha256sum | cut -c1-32)"
 END=$((SECONDS + MINUTES * 60))
 while [ $SECONDS -lt $END ] && ! grep -q "$STOP" /tmp/ws.log; do sleep 3; done
+# সেভ ছোট করতে সব app-এর cache মোছা (sign-in ও data থাকে)
+adb shell pm trim-caches 999G || true
 adb shell sync || true
 drop_live
