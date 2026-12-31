@@ -44,10 +44,11 @@ Check YouTube's Terms: automating the app may not be permitted and could put the
 Stop server.py, start the emulator, run `python update_youtube.py`. It saves an APK backup and UI dumps in `data/`.
 The APK backup does not include the signed-in session or app data. No minimum version for AI Playground is published.
 
-## Publish verification (required for COMPLETED)
+## Publish verification (optional)
+Without the three YT_* values jobs run and end COMPLETED "not verified": nothing checks that the video uploaded or is Private.
+
 Enable YouTube Data API v3, create an OAuth client, authorize the channel with scope `youtube.readonly`, then set
-YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN. Without them jobs end FAILED "verification incomplete".
-While the OAuth app is in "Testing", Google expires refresh tokens after 7 days.
+YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN. While the OAuth app is in "Testing", Google expires refresh tokens after 7 days.
 `update_youtube.py` now saves XML + screenshots in `data/debug/`; these may show account details.
 
 ## Test report

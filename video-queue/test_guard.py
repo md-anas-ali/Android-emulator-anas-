@@ -80,7 +80,7 @@ def test_preflight(tmp_path, monkeypatch):
     monkeypatch.setattr(device.shutil, "disk_usage", lambda p: type("U", (), {"free": 9e9}))
     run = lambda adb, api=True: safety.preflight(adb, {"youtube_version": "1.0"}, tmp_path, lambda: api)
     assert run(fake_adb()) == []
-    assert run(fake_adb(), api=False) and run(fake_adb(devices=""))
+    assert run(fake_adb(), api=False) == [] and run(fake_adb(devices=""))
     assert run(fake_adb(devices="a\tdevice\nb\tdevice"))
     assert "calibrate" in run(fake_adb(**{"dumpsys package": "versionName=2.0"}))[0]
     assert "internet" in run(fake_adb(connectivity=""))[0]
