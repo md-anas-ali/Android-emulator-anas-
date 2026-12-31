@@ -22,6 +22,9 @@ iframe.wide{aspect-ratio:1200/956}
 <button id="send" disabled>প্রম্পট পাঠান</button>
 <p id="r" role="status"></p>
 <iframe id="f" title="এমুলেটর" allow="fullscreen" allowfullscreen hidden></iframe>
+<input id="k" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ফোন বা টার্মিনালে যা লিখবেন" aria-label="কিবোর্ড">
+<button id="key" disabled>লিখে Enter দিন</button>
+<p id="kr" role="status"></p>
 <div id="bar">
 <button id="full" disabled>ফুলস্ক্রিন</button>
 <button id="save" disabled>সেভ করে বন্ধ করুন</button>
@@ -31,7 +34,7 @@ const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1
 run.href=`https://github.com/${owner}/${repo}/actions/workflows/emulator.yml`;
 full.onclick=()=>{const tab=()=>window.open(cur,'_blank','noopener');f.requestFullscreen?f.requestFullscreen().catch(tab):tab()};
 let last=0,shown='',cur='',mode='',engine='';
-function enable(on){full.disabled=save.disabled=send.disabled=!on}
+function enable(on){full.disabled=save.disabled=send.disabled=key.disabled=!on}
 // আগে খালি করে তারপর লোড, যাতে কেটে যাওয়া সংযোগ নতুন করে শুরু হয়
 function openFrame(src){f.src='about:blank';setTimeout(()=>{if(src!==cur)return;const w=p.value.trim();f.src=w?src+'#password='+encodeURIComponent(w):src},200)}
 function show(link){if(link===shown)return;const x=new URL(link);
@@ -80,13 +83,13 @@ return btoa(String.fromCharCode(...all)).replace(/\+/g,'-').replace(/\//g,'_')}
 // ফোন উত্তর হিসেবে ছোট একটা ছবি রাখে: ok- অথবা no-
 const exists=src=>new Promise(done=>{const i=new Image();i.onload=()=>done(true);i.onerror=()=>done(false);i.src=src+'?t='+Date.now()});
 // একটি প্রম্পট পাঠিয়ে ফোনের উত্তর আনা: 'ok', 'no' অথবা '' (উত্তর নেই)
-async function sendOne(origin,text,w){
+async function sendOne(origin,text,w,kind='GEN'){
 const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
-await fetch(origin+'/gen-'+await encrypt('GEN:'+id+':'+text,w),{mode:'no-cors',cache:'no-store'});
+await fetch(origin+'/gen-'+await encrypt(kind+':'+id+':'+text,w),{mode:'no-cors',cache:'no-store'});
 let got=false;
 for(let n=0;n<40;n++){await new Promise(t=>setTimeout(t,3000));
 for(const x of ['ok','no'])if(await exists(`${origin}/${x}-${id}.gif`))return x;
-if(!got&&await exists(`${origin}/got-${id}.gif`)){got=true;r.textContent='ফোন প্রম্পট পেয়েছে, ইঞ্জিনে দেওয়া হচ্ছে…'}}
+if(kind==='GEN'&&!got&&await exists(`${origin}/got-${id}.gif`)){got=true;r.textContent='ফোন প্রম্পট পেয়েছে, ইঞ্জিনে দেওয়া হচ্ছে…'}}
 return got?'got':''}
 send.onclick=async()=>{const text=q.value.trim(),w=p.value.trim();
 if(!text)return alert('প্রম্পট লিখুন');
@@ -98,6 +101,16 @@ const x=await sendOne(new URL(cur).origin,text,w);
 if(x==='ok'){q.value='';r.textContent='প্রম্পট ইঞ্জিনের লাইনে জমা হয়েছে।'}
 else r.textContent=x==='no'?'ইঞ্জিন প্রম্পট নেয়নি। আগে calibrate না করে থাকলে টার্মিনালে bash engine.sh calibrate চালান।':x==='got'?'ফোন প্রম্পট পেয়েছে, কিন্তু ইঞ্জিন উত্তর দেয়নি। টার্মিনালে bash engine.sh log দেখুন।':'প্রম্পট ফোনে পৌঁছায়নি। নতুন run দিয়ে পেজ রিলোড করুন।'}
 catch{r.textContent='পাঠানো যায়নি, আবার চাপুন।'}finally{send.disabled=!cur;q.readOnly=false}};
+// কিবোর্ড: ঘরের লেখা ফোনের স্ক্রিনে টাইপ করে Enter (ঘর খালি হলে শুধু Enter)
+key.onclick=async()=>{const w=p.value.trim();
+if(!w)return alert('আগে পাসওয়ার্ড লিখুন');
+if(engine!=='engine')return alert('কিবোর্ড ঘরটি mode: engine run-এ কাজ করে।');
+key.disabled=true;kr.textContent='পাঠানো হচ্ছে…';
+try{if(!await passwordOk()){kr.textContent='';return}
+const x=await sendOne(new URL(cur).origin,k.value,w,'KEY');
+if(x==='ok'){k.value='';kr.textContent='লেখা হয়েছে।'}else kr.textContent='লেখা যায়নি। ফোনের স্ক্রিন দেখে আবার চেষ্টা করুন।'}
+catch{kr.textContent='পাঠানো যায়নি, আবার চাপুন।'}finally{key.disabled=!cur}};
+k.onkeydown=e=>{if(e.key==='Enter'&&!key.disabled)key.onclick()};
 // প্রথমে GitHub API; ঘণ্টায় ৬০ বারের সীমা শেষ হলে (মোবাইল নেটে একই IP অনেকে ব্যবহার করে) বিকল্প ফাইল
 let blocked=0,newest=0;
 async function readLive(){

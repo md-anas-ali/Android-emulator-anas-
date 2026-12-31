@@ -98,14 +98,22 @@ END=$((SECONDS + MINUTES * 60))
 # পেজের প্রম্পট ঘর থেকে আসা অনুরোধ (VNC_PASSWORD দিয়ে encrypt করা)
 declare -A SEEN
 take_prompts() {
-  local data text id result
+  local data text id result kind
   while read -r data; do
     [ -z "${SEEN[$data]:-}" ] || continue
     SEEN[$data]=1
     text=$(printf %s "$data" | tr '_-' '/+' | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -base64 -A -pass env:VNC_PASSWORD 2>/dev/null | tr -d '\0') || continue
-    [[ $text =~ ^GEN:([0-9a-f]{16}): ]] || continue
-    id=${BASH_REMATCH[1]}
-    text=${text#GEN:$id:}
+    [[ $text =~ ^(GEN|KEY):([0-9a-f]{16}): ]] || continue
+    kind=${BASH_REMATCH[1]}
+    id=${BASH_REMATCH[2]}
+    text=${text#$kind:$id:}
+    # পেজের কিবোর্ড ঘর: শেষ যে জানালায় ট্যাপ করা হয়েছে সেখানে টাইপ হয়
+    if [ "$kind" = KEY ]; then
+      result=no
+      { [ -z "$text" ] || xdotool type --delay 30 -- "$text"; } && xdotool key Return && result=ok
+      echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/$result-$id.gif"
+      continue
+    fi
     # রিপো পাবলিক, তাই প্রম্পট বা তার ফলাফল Actions log-এ ছাপা হয় না
     # আগে জানানো যে প্রম্পট ফোনে পৌঁছেছে
     echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/got-$id.gif"
