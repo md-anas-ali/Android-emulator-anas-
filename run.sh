@@ -6,20 +6,25 @@ for f in apk/*.apk; do
   # একটা APK ইনস্টল না হলেও ফোন চালু থাকবে
   adb install -r "$f" || echo "::warning::APK ইনস্টল হয়নি: $f"
 done
-# শুধু YouTube লাগে, তাই বাকি app বন্ধ (মোছা নয়; আবার চালু: adb shell pm enable <package>)
-# Play services, Play Store, keyboard, launcher ও system app চালু থাকে
+# শুধু YouTube লাগে, তাই বাকি app ফোনের user থেকে সরানো
+# (system app পুরো মোছা যায় না; ফেরত আনতে: adb shell cmd package install-existing <package>)
+# Play services, Play Store, keyboard, launcher, Settings ও অন্য system অংশ থাকে
 for p in com.google.android.gm com.google.android.apps.maps com.google.android.apps.photos \
   com.google.android.apps.youtube.music com.google.android.apps.docs com.google.android.calendar \
   com.google.android.contacts com.google.android.apps.messaging com.google.android.dialer \
-  com.google.android.videos com.google.android.apps.wellbeing com.google.android.deskclock; do
-  adb shell pm disable-user --user 0 "$p" >/dev/null 2>&1 || true
+  com.google.android.videos com.google.android.apps.wellbeing com.google.android.deskclock \
+  com.android.camera2 com.google.android.GoogleCamera; do
+  adb shell pm uninstall --user 0 "$p" >/dev/null 2>&1 || true
 done
 # ওয়েবসাইট টেস্ট করলে শুধু তখন browser লাগে
 if [ -n "$TEST_URL" ]; then
+  adb shell cmd package install-existing com.android.chrome >/dev/null 2>&1 || true
   adb shell pm enable com.android.chrome >/dev/null 2>&1 || true
 else
-  adb shell pm disable-user --user 0 com.android.chrome >/dev/null 2>&1 || true
+  adb shell pm uninstall --user 0 com.android.chrome >/dev/null 2>&1 || true
 fi
+# কোন কোন app রয়ে গেল তা log-এ দেখা
+adb shell pm list packages -e | grep -E 'google\.android\.apps|camera|dialer|chrome' || true
 if [ -n "$TEST_URL" ]; then
   # https:// না লিখলে নিজে থেকে বসবে; ' চিহ্ন কমান্ড ভেঙে না দেয়
   case "$TEST_URL" in *://*) ;; *) TEST_URL="https://$TEST_URL" ;; esac
