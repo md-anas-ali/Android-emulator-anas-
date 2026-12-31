@@ -8,12 +8,12 @@ main{max-width:30rem;margin:auto;padding:2rem 1.25rem}
 a.btn,button{display:block;width:100%;box-sizing:border-box;padding:.8rem;margin:.6rem 0;border:0;border-radius:.6rem;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 input{width:100%;box-sizing:border-box;padding:.7rem;font:inherit}
 #bar{display:grid;grid-template-columns:1fr 1fr;gap:0 .6rem}
-iframe{background:#000;width:100%;aspect-ratio:510/956;border:2px solid var(--fg);border-radius:1.2rem;margin-top:1rem}
+iframe{background:#000;width:100%;aspect-ratio:520/956;border:2px solid var(--fg);border-radius:1.2rem;margin-top:1rem}
 </style></head><body><main>
 <h1>টেস্ট ফোন</h1>
 <p>১. নিচের বাটনে গিয়ে <b>Run workflow</b> চাপুন।</p>
 <a class="btn" id="run" target="_blank" rel="noopener">এমুলেটর চালু করুন</a>
-<p>২. এই পেজে ফিরে আসুন। কয়েক মিনিট পর ফোনটি নিজে থেকেই দেখা যাবে।</p>
+<p>২. এই পেজে ফিরে আসুন। কয়েক মিনিট পর পাসওয়ার্ড লিখে <b>লিংক খুলুন</b> চাপুন।</p>
 <input id="p" type="password" placeholder="VNC_PASSWORD (পুরোটা)" aria-label="পাসওয়ার্ড">
 <button id="open">লিংক খুলুন</button>
 <p id="s" role="status">খোঁজা হচ্ছে…</p>
@@ -44,7 +44,7 @@ let last=0,shown='',cur='';
 function openFrame(src){f.src='about:blank';setTimeout(()=>{f.src=src},200)}
 function show(link){if(link!==shown){shown=u.value=link;go.onclick()}}
 // শেষ লিংকটি ফোনে মনে রাখা, যাতে পেজ আবার খুললে সাথে সাথে আসে
-function recall(){try{const [l,e]=JSON.parse(localStorage.live);if(Date.now()<e*1000){show(l);return true}}catch{}return false}
+function recall(){try{const [l,e]=JSON.parse(localStorage.live);if(l.startsWith('https://')&&Date.now()<e*1000){show(l);return true}}catch{}return false}
 function remember(v){try{v?localStorage.live=JSON.stringify(v):localStorage.removeItem('live')}catch{}}
 // encrypt করা লিংক পাসওয়ার্ড দিয়ে খোলা
 async function decrypt(b,pw){const d=Uint8Array.from(atob(b),c=>c.charCodeAt(0));

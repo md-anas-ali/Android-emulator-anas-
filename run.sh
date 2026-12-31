@@ -9,18 +9,12 @@ fi
 # নিচে Back, Home, Recent বাটন দেখানো
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
 
-# ফোনের জানালা বড় করে বাঁ কোণে রাখা, যাতে ডানের বাটনগুলো পুরো দেখা যায়
-WIN=$(xdotool search --name '^Android Emulator' | head -1 || true)
-if [ -n "$WIN" ]; then
-  xdotool windowmove "$WIN" 0 0 windowsize "$WIN" 441 956 || true
-  sleep 3
-  xdotool windowmove "$WIN" 0 0 || true
-else
-  echo "::warning::এমুলেটরের জানালা পাওয়া যায়নি"
-fi
+# লেগ কমাতে ফোনের রেজোলিউশন কমানো (সফটওয়্যারে কম পিক্সেল আঁকতে হয়)
+adb shell wm size 720x1560 || true
+adb shell wm density 300 || true
 
 x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpass >/dev/null 2>&1
-x11vnc -display :99 -rfbauth /tmp/vncpass -localhost -forever -shared -bg >/dev/null
+x11vnc -display :99 -rfbauth /tmp/vncpass -localhost -forever -shared -noxdamage -wait 10 -defer 10 -bg >/dev/null
 websockify --web /usr/share/novnc 6080 localhost:5900 >/tmp/ws.log 2>&1 &
 ./cloudflared tunnel --url http://localhost:6080 >/tmp/cf.log 2>&1 &
 
@@ -31,7 +25,7 @@ for i in $(seq 60); do
   sleep 2
 done
 [ -n "$LINK" ] || { cat /tmp/cf.log; exit 1; }
-FULL="$LINK/vnc.html?autoconnect=true&resize=scale"
+FULL="$LINK/vnc.html?autoconnect=true&resize=scale&quality=4&compression=6"
 # রিপো পাবলিক, তাই লিংকটি পাসওয়ার্ড দিয়ে encrypt করা হয়; লগে খোলা লিংক লেখা হয় না
 ENC=$(printf %s "$FULL" | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -salt -base64 -A -pass env:VNC_PASSWORD)
 # কন্ট্রোল পেজের জন্য লিংকটি "live" নামের Release-এ রাখা (লিংক ও শেষ হওয়ার সময়)
