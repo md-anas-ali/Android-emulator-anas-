@@ -6,7 +6,7 @@ on:
         description: "manual = শুধু ফোন, engine = অটো ভিডিও ইঞ্জিন"
         type: choice
         options: ["manual", "engine"]
-        default: "manual"
+        default: "engine"
       url:
         description: "টেস্ট করার ওয়েবসাইট (আপনার প্রজেক্টের)"
         default: ""
