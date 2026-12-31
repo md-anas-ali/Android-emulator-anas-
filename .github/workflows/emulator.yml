@@ -23,6 +23,8 @@ jobs:
       TEST_URL: ${{ inputs.url }}
       MINUTES: ${{ inputs.minutes }}
       GH_TOKEN: ${{ github.token }}
+      # git রিপোর বাইরের ফোল্ডার থেকেও gh যেন রিপো চিনতে পারে
+      GH_REPO: ${{ github.repository }}
       SAVE_PASSWORD: ${{ secrets.SAVE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -98,6 +100,9 @@ jobs:
           pkill -9 -f qemu-system && sleep 3 || true
           df -h "$RUNNER_TEMP"
           mkdir -p "$RUNNER_TEMP/save"
+          # ফোনের ফাইল আসলে কোথায় আছে তা log-এ দেখা
+          echo "ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-unset}"
+          ls -la "$HOME/.android/avd" "$HOME/.config/.android/avd" || true
           cd "$HOME/.android/avd"
           find test.avd -name '*.lock' -prune -exec rm -rf {} +
           tar -S --exclude=test.avd/snapshots -cz test.avd test.ini \
