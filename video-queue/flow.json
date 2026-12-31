@@ -15,7 +15,7 @@
    "status": "OPENING_AI_PLAYGROUND",
    "actions": [
     {
-     "tap": "AI playground|^Create with AI$ || area:0.82,0.03,1,0.14",
+     "tap": "^Create with AI$|AI playground || area:0.82,0.03,1,0.14",
      "timeout": 90,
      "ignore_loading": true,
      "expect": "^AI playground$"
@@ -56,6 +56,9 @@
    "actions": [
     {
      "see": "^Private$|Visibility.*Private"
+    },
+    {
+     "type": "{tag}"
     },
     {
      "tap": "^Upload Short$",
