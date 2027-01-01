@@ -131,7 +131,7 @@ jobs:
           target: google_apis_playstore
           profile: pixel_5
           cores: 3
-          ram-size: 4096M
+          ram-size: 10240M
           avd-name: test
           force-avd-creation: false
           # না দিলে পেজ বা VNC থেকে লেখা ফোনের স্ক্রিনে পৌঁছায় না
