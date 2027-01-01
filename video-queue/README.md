@@ -21,6 +21,10 @@ Webhook: `X-Signature` = HMAC-SHA256(body, your API key).
 URL `/mcp`, same Bearer header. Tools: generate_video, get_video_status, list_video_jobs,
 cancel_video_job, retry_video_job, get_worker_status, get_emulator_status, get_engine_health.
 
+## Gemini
+Add the secret `GEMINI_API_KEY` (Google AI Studio). In the engine terminal: `bash engine.sh gemini "command"`.
+Gemini gets the same MCP tools. Optional env `GEMINI_MODEL`. Screen content is sent to Google.
+
 ## Testing
 `pip install -r requirements.txt httpx pytest`, then `python -m pytest -q test_guard.py` (unit, error simulation) and
 `python test.py` (integration and simulated end-to-end with a fake device and fake API).

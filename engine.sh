@@ -82,8 +82,11 @@ case "$1" in
     [ -n "$2" ] || { echo 'Usage: bash engine.sh send "your prompt"'; exit 1; }
     python -c 'import json,sys;print(json.dumps({"prompt":sys.argv[1]}))' "$2" |
       call -H 'Content-Type: application/json' -d @- "$API/api/v1/videos/generate" ;;
+  gemini)
+    running || start || exit 1
+    ENGINE_LOCAL_KEY="$KEY" python gemini.py "$2" ;;
   status) call "$API/api/v1/health"; call "$API/api/v1/videos" ;;
   log) tail -40 "$DATA_DIR/server.log" ;;
   resume) curl -sS -o /dev/null -u "op:$KEY" -X POST "$API/op/resume/-" && echo "Resumed" ;;
-  *) echo 'bash engine.sh calibrate|start|stop|send "prompt"|status|log|resume' ;;
+  *) echo 'bash engine.sh calibrate|start|stop|send "prompt"|gemini "command"|status|log|resume' ;;
 esac
