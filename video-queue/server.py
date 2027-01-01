@@ -78,8 +78,8 @@ def verify(i, tries=20, mark_flow=""):
         remember("last_successful_job", time.strftime("%F %T"))
         if mark_flow: remember("ready_flow", mark_flow)
     set_status(i, "COMPLETED" if ok else "FAILED", result)
-    if found and found[1].get("status", {}).get("privacyStatus") != "private":
-        human.raise_("not_private", f"video {found[0]} is not private", i)
+    if found and found[1].get("status", {}).get("privacyStatus") == "public":
+        human.raise_("not_private", f"video {found[0]} is public", i)
 
 def set_status(i, status, note=""):
     # a cancelled job stays cancelled unless it is explicitly queued again

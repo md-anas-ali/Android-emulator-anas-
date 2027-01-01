@@ -27,7 +27,7 @@ def tap(adb, screen, x, y):
     for n in ui.nodes(xml):
         b, text = bounds(n), n.get("text") or n.get("content-desc") or ""
         if len(b) == 4 and b[0] <= x <= b[2] and b[1] <= y <= b[3] and re.search(r"^(upload( short)?|publish)$", text, re.I):
-            if ui.find(xml, "^Public$|^Unlisted$|Visibility.*(Public|Unlisted)") is not None: raise ValueError("refused: visibility is Public/Unlisted, not Private")
+            if ui.find(xml, "^Public$|Visibility.*Public") is not None: raise ValueError("refused: visibility is Public")
     adb("shell", "input", "tap", str(int(x)), str(int(y)))
 
 def type_text(adb, screen, text):

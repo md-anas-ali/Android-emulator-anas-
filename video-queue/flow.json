@@ -112,7 +112,7 @@
           "poll": 7
         },
         {
-          "tap": "^Private || area:0.1,0.39,0.9,0.47",
+          "tap": "^Unlisted || area:0.1,0.31,0.9,0.38",
           "expect": "^Set visibility$|^Back$",
           "click_mode": "mouse_like",
           "min_gap": 6,
@@ -126,7 +126,7 @@
           "poll": 9
         },
         {
-          "see": "^Private$|Visibility.*Private|^Add details$",
+          "see": "^Unlisted$|^Private$|Visibility.*(Unlisted|Private)|^Add details$",
           "min_gap": 6,
           "poll": 10
         },
