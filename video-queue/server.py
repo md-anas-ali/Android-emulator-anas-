@@ -31,6 +31,7 @@ q("CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT)")
 if not any(c["name"] == "video_id" for c in q("PRAGMA table_info(jobs)")): q("ALTER TABLE jobs ADD COLUMN video_id TEXT")
 
 if not any(c["name"] == "next_at" for c in q("PRAGMA table_info(jobs)")): q("ALTER TABLE jobs ADD COLUMN next_at REAL DEFAULT 0")
+if not any(c["name"] == "label" for c in q("PRAGMA table_info(jobs)")): q("ALTER TABLE jobs ADD COLUMN label TEXT DEFAULT ''")
 q("CREATE TABLE IF NOT EXISTS ui_log(job TEXT, at REAL, action TEXT, target TEXT, result TEXT, error TEXT)")
 audit, limiter, human = api_audit.ApiAudit(q), ratelimit.RateLimiter(q), intervention.Handler(q)
 create_lock = threading.Lock()
@@ -93,7 +94,7 @@ def find(project, i):
 
 def view(j):
     return {"job_id": j["id"], "status": j["status"], "prompt": j["prompt"], "error": j["error"],
-            "video_tag": "VQ-" + j["id"][:8],
+            "video_tag": "VQ-" + j["id"][:8], "label": j.get("label") or "",
             "video_url": f"https://youtu.be/{j['video_id']}" if j.get("video_id") else None, "history": q("SELECT status,at,note FROM events WHERE job=? ORDER BY at", j["id"])}
 
 def public_url(u):
@@ -102,7 +103,7 @@ def public_url(u):
     try: return all(ipaddress.ip_address(x[4][0]).is_global for x in socket.getaddrinfo(p.hostname, 443))
     except OSError: return False
 
-def create(project, prompt, duration=None, aspect_ratio="9:16", visibility="private", callback_url=""):
+def create(project, prompt, duration=None, aspect_ratio="9:16", visibility="private", callback_url="", label=""):
     prompt = str(prompt).strip()
     if not 0 < len(prompt) <= 2000: raise ValueError("prompt must be 1-2000 characters")
     if visibility != "private": raise ValueError("only private visibility is supported")
@@ -115,7 +116,7 @@ def create(project, prompt, duration=None, aspect_ratio="9:16", visibility="priv
         if q("SELECT count(*) n FROM jobs WHERE project=? AND created>?", project, time.time() - 60)[0]["n"] >= 10:
             raise ValueError("rate limit: 10 jobs per minute")
         i = uuid.uuid4().hex
-        q("INSERT INTO jobs(id,project,prompt,duration,status,error,callback,created) VALUES(?,?,?,?,'QUEUED','',?,?)", i, project, prompt, duration, callback_url, time.time())
+        q("INSERT INTO jobs(id,project,prompt,duration,status,error,callback,created,label) VALUES(?,?,?,?,'QUEUED','',?,?,?)", i, project, prompt, duration, callback_url, time.time(), str(label or "").strip()[:80])
         set_status(i, "QUEUED")
     return view(find(project, i))
 
@@ -178,7 +179,7 @@ def run_job(j, flow):
     i = j["id"]
     def alive():
         if q("SELECT status FROM jobs WHERE id=?", i)[0]["status"] == "CANCELLED": raise InterruptedError
-    values = {"prompt": j["prompt"], "tag": "VQ-" + i[:8], "duration": str(j["duration"] or "")}
+    values = {"prompt": j["prompt"], "tag": "VQ-" + i[:8], "label": (j.get("label") or "").strip(), "duration": str(j["duration"] or "")}
     def fill(s, rx=False):
         for k, v in values.items(): s = s.replace("{%s}" % k, re.escape(v) if rx else v)
         return s
