@@ -100,32 +100,50 @@
       "status": "PUBLISHING_PRIVATE",
       "actions": [
         {
-          "tap": "^Next$",
-          "expect": "^Add details$",
-          "ignore_loading": true,
+          "tap": "^Visibility",
+          "expect": "^Set visibility$",
+          "timeout": 60,
           "click_mode": "mouse_like",
           "min_gap": 6,
-          "poll": 8,
-          "timeout": 900
+          "poll": 7
+        },
+        {
+          "tap": "^Private",
+          "expect": "^Set visibility$",
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 8
+        },
+        {
+          "tap": "^(Back|Navigate up)$ || area:0,0.03,0.18,0.13",
+          "expect": "^Add details$",
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 9
+        },
+        {
+          "see": "^Private$|Visibility.*Private",
+          "min_gap": 6,
+          "poll": 10
         },
         {
           "tap": "area:0.28,0.08,1,0.22 || ^Title$",
           "expect": "^Add details$",
           "click_mode": "mouse_like",
           "min_gap": 6,
-          "poll": 10
+          "poll": 11
         },
         {
           "type": " {tag}",
           "min_gap": 6,
-          "poll": 11
+          "poll": 12
         },
         {
           "tap": "^Upload Short$",
           "timeout": 60,
           "click_mode": "mouse_like",
           "min_gap": 7,
-          "poll": 12
+          "poll": 13
         }
       ]
     }
