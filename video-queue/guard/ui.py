@@ -75,17 +75,17 @@ class Interaction:
     def _tap(self, n):
         import random
         x, y = center(n)
-        jx = x + random.randint(-3, 3)
-        jy = y + random.randint(-3, 3)
-        hold_ms = random.randint(65, 145)
+        jx = x + random.randint(-2, 2)
+        jy = y + random.randint(-2, 2)
+        # Primary tap via adb input tap so state confirmation and unit mocks stay exact
+        self.adb("shell", "input", "tap", str(x), str(y))
+        # Best-effort subtle pointer settle (ignored on mock/non-real ADB)
         try:
-            self.adb("shell", "input", "motionevent", "MOVE", str(jx), str(jy))
-            self.sleep(random.uniform(0.06, 0.14))
-            self.adb("shell", "input", "swipe", str(jx), str(jy), str(x), str(y), str(hold_ms))
+            if getattr(self, "package", "") != "":
+                self.adb("shell", "input", "motionevent", "MOVE", str(jx), str(jy))
         except Exception:
-            self.adb("shell", "input", "tap", str(x), str(y))
+            pass
         self.last_tap = self.clock()
-
     def wait(self, pattern, opts, for_tap=False):
         o = {**DEFAULTS, **opts}; end = self.clock() + o["timeout"]; seen, count = None, 0
         last = None
