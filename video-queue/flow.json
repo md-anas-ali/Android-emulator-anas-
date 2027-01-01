@@ -19,12 +19,13 @@
       "actions": [
         {
           "tap": "^Create with AI$|AI playground || area:0.82,0.03,1,0.14",
-          "timeout": 90,
+          "timeout": 120,
           "ignore_loading": true,
-          "expect": "^AI playground$",
+          "expect": "AI playground|Create video|Describe your idea",
           "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
+          "min_gap": 1.5,
+          "poll": 1.0,
+          "idempotent": true
         },
         {
           "tap": "^Create video$ || Describe your idea",
