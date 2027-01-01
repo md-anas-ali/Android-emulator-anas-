@@ -73,7 +73,18 @@ class Interaction:
         return xml
 
     def _tap(self, n):
-        x, y = center(n); self.adb("shell", "input", "tap", str(x), str(y)); self.last_tap = self.clock()
+        import random
+        x, y = center(n)
+        jx = x + random.randint(-3, 3)
+        jy = y + random.randint(-3, 3)
+        hold_ms = random.randint(65, 145)
+        try:
+            self.adb("shell", "input", "motionevent", "MOVE", str(jx), str(jy))
+            self.sleep(random.uniform(0.06, 0.14))
+            self.adb("shell", "input", "swipe", str(jx), str(jy), str(x), str(y), str(hold_ms))
+        except Exception:
+            self.adb("shell", "input", "tap", str(x), str(y))
+        self.last_tap = self.clock()
 
     def wait(self, pattern, opts, for_tap=False):
         o = {**DEFAULTS, **opts}; end = self.clock() + o["timeout"]; seen, count = None, 0
