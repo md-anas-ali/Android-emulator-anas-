@@ -104,7 +104,7 @@
       "status": "PUBLISHING_PRIVATE",
       "actions": [
         {
-          "tap": "^Visibility || area:0.1,0.42,0.9,0.50",
+          "tap": "^Visibility || area:0.1,0.525,0.9,0.56 || area:0.1,0.42,0.9,0.50",
           "expect": "^Set visibility$|^Back$",
           "timeout": 60,
           "click_mode": "mouse_like",
