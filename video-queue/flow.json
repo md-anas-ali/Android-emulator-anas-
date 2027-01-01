@@ -1,129 +1,7 @@
 {
   "calibrated": true,
+  "youtube_version": "21.51.370",
   "dialogs": "^(Got it|Not now|No thanks|Continue|While using the app|Allow)$",
-  "steps": [
-    {
-      "status": "OPENING_SHORTS",
-      "actions": [
-        {
-          "tap": "^Create$ || area:0.4,0.88,0.7,0.97",
-          "timeout": 90,
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        }
-      ]
-    },
-    {
-      "status": "OPENING_AI_PLAYGROUND",
-      "actions": [
-        {
-          "tap": "^Create with AI$|AI playground || area:0.82,0.03,1,0.14",
-          "timeout": 120,
-          "ignore_loading": true,
-          "expect": "AI playground|Create video|Describe your idea",
-          "click_mode": "mouse_like",
-          "min_gap": 1.5,
-          "poll": 1.0,
-          "idempotent": true
-        },
-        {
-          "tap": "^Create video$ || Describe your idea",
-          "timeout": 60,
-          "expect": "Only use photos of others",
-          "ignore_loading": true,
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        }
-      ]
-    },
-    {
-      "status": "SUBMITTING_PROMPT",
-      "actions": [
-        {
-          "tap": "^Describe your idea",
-          "expect": "Only use photos of others",
-          "ignore_loading": true,
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        },
-        {
-          "type": "{prompt}"
-        },
-        {
-          "tap": "^(Send|Submit|Generate|Create)$ || area:0.8,0.35,1,0.97",
-          "submits": true,
-          "ignore_loading": true,
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        }
-      ]
-    },
-    {
-      "status": "GENERATING",
-      "actions": [
-        {
-          "tap": "^Next$",
-          "timeout": 900,
-          "ignore_loading": true,
-          "expect": "^Add details$",
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        }
-      ]
-    },
-    {
-      "status": "PUBLISHING_PRIVATE",
-      "actions": [
-        {
-          "tap": "^Visibility",
-          "expect": "^Set visibility$",
-          "timeout": 60,
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        },
-        {
-          "tap": "^Private",
-          "expect": "^Set visibility$",
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        },
-        {
-          "tap": "^(Back|Navigate up)$ || area:0,0.03,0.18,0.13",
-          "expect": "^Add details$",
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        },
-        {
-          "see": "^Private$|Visibility.*Private"
-        },
-        {
-          "tap": "area:0.28,0.08,1,0.22 || ^Title$",
-          "expect": "^Add details$",
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        },
-        {
-          "type": " {tag}"
-        },
-        {
-          "tap": "^Upload Short$",
-          "timeout": 60,
-          "click_mode": "mouse_like",
-          "min_gap": 1.2,
-          "poll": 1.0
-        }
-      ]
-    }
-  ],
   "interaction_mode": "human_pointer",
   "pointer": {
     "method": "pointer_gesture",
@@ -138,5 +16,136 @@
       180,
       420
     ]
-  }
+  },
+  "steps": [
+    {
+      "status": "OPENING_SHORTS",
+      "actions": [
+        {
+          "tap": "^Create$ || area:0.4,0.88,0.7,0.97",
+          "timeout": 90,
+          "click_mode": "mouse_like",
+          "min_gap": 7,
+          "poll": 6
+        }
+      ]
+    },
+    {
+      "status": "OPENING_AI_PLAYGROUND",
+      "actions": [
+        {
+          "tap": "^Create with AI$|AI playground || area:0.82,0.03,1,0.14",
+          "timeout": 120,
+          "ignore_loading": true,
+          "expect": "AI playground|Create video|Describe your idea",
+          "click_mode": "mouse_like",
+          "min_gap": 8,
+          "poll": 9,
+          "idempotent": true
+        },
+        {
+          "tap": "^Create video$ || Describe your idea",
+          "timeout": 60,
+          "expect": "Describe your idea|Only use photos of others",
+          "ignore_loading": true,
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 7,
+          "idempotent": true
+        }
+      ]
+    },
+    {
+      "status": "SUBMITTING_PROMPT",
+      "actions": [
+        {
+          "tap": "^Describe your idea",
+          "expect": "Describe your idea|Only use photos of others",
+          "ignore_loading": true,
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 8
+        },
+        {
+          "type": "{prompt}",
+          "min_gap": 7,
+          "poll": 10
+        },
+        {
+          "tap": "^(Post|Send|Submit|Generate|Create)$ || area:0.7,0.3,1,0.98",
+          "submits": true,
+          "ignore_loading": true,
+          "click_mode": "mouse_like",
+          "min_gap": 8,
+          "poll": 12,
+          "idempotent": true
+        }
+      ]
+    },
+    {
+      "status": "GENERATING",
+      "actions": [
+        {
+          "tap": "^Next$",
+          "timeout": 900,
+          "ignore_loading": true,
+          "expect": "^Add details$",
+          "click_mode": "mouse_like",
+          "min_gap": 9,
+          "poll": 14
+        }
+      ]
+    },
+    {
+      "status": "PUBLISHING_PRIVATE",
+      "actions": [
+        {
+          "tap": "^Visibility",
+          "expect": "^Set visibility$",
+          "timeout": 60,
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 7
+        },
+        {
+          "tap": "^Private",
+          "expect": "^Set visibility$",
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 8
+        },
+        {
+          "tap": "^(Back|Navigate up)$ || area:0,0.03,0.18,0.13",
+          "expect": "^Add details$",
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 9
+        },
+        {
+          "see": "^Private$|Visibility.*Private",
+          "min_gap": 6,
+          "poll": 10
+        },
+        {
+          "tap": "area:0.28,0.08,1,0.22 || ^Title$",
+          "expect": "^Add details$",
+          "click_mode": "mouse_like",
+          "min_gap": 6,
+          "poll": 11
+        },
+        {
+          "type": " {tag}",
+          "min_gap": 6,
+          "poll": 12
+        },
+        {
+          "tap": "^Upload Short$",
+          "timeout": 60,
+          "click_mode": "mouse_like",
+          "min_gap": 7,
+          "poll": 13
+        }
+      ]
+    }
+  ]
 }
