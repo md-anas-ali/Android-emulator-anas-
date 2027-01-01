@@ -18,7 +18,7 @@ GET /api/v1/health, /worker/status, /emulator/status
 Webhook: `X-Signature` = HMAC-SHA256(body, your API key).
 
 ## MCP
-URL `/mcp`, same Bearer header. Tools: generate_video, get_video_status, list_video_jobs,
+URL `/mcp`, same Bearer header. A client that cannot send headers (Gemini app) uses `/mcp?key=<key>`; keep that URL secret. Tools: generate_video, get_video_status, list_video_jobs,
 cancel_video_job, retry_video_job, get_worker_status, get_emulator_status, get_engine_health.
 
 ## Gemini

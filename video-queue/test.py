@@ -49,5 +49,9 @@ with TestClient(s.app, base_url="http://localhost:8000") as c:
     assert "Verify" in screens["now"]
     assert c.get("/").status_code == 401 and c.get("/", auth=("x", "op")).status_code == 200
     assert c.post("/op/resume/-", auth=("x", "op"), follow_redirects=False).status_code == 303 and not s.health()["paused"]
+    H = {"Accept": "application/json, text/event-stream"}; B = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_video_jobs", "arguments": {}}}
+    assert "invalid API key" in c.post("/mcp", headers=H, json=B).text
+    assert "invalid API key" in c.post("/mcp?key=wrong", headers=H, json=B).text
+    assert "invalid API key" not in c.post("/mcp?key=ka", headers=H, json=B).text
     r = c.post("/mcp", headers={**A, "Accept": "application/json, text/event-stream"}, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "generate_video", "arguments": {"prompt": "owl"}}}); assert "QUEUED" in r.text
 print("ALL OK")

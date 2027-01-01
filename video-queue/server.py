@@ -285,11 +285,12 @@ def health():
 
 # ---- MCP + REST ----
 mcp = FastMCP("ai-playground-engine", stateless_http=True, json_response=True, host="0.0.0.0")
-def project_of(headers):
-    p = KEYS.get(headers.get("authorization", "").removeprefix("Bearer "))
+def project_of(headers, url_key=""):
+    p = KEYS.get(headers.get("authorization", "").removeprefix("Bearer ") or url_key)
     if not p: raise PermissionError("invalid API key")
     return p
-who = lambda ctx: project_of(ctx.request_context.request.headers)
+# /mcp?key=... is for clients that cannot send a header (Gemini app)
+who = lambda ctx: project_of(ctx.request_context.request.headers, ctx.request_context.request.query_params.get("key", ""))
 jobs_of = lambda p: [view(j) for j in q("SELECT * FROM jobs WHERE project=? ORDER BY created DESC LIMIT 100", p)]
 
 @mcp.tool()
