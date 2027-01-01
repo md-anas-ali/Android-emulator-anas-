@@ -1,5 +1,7 @@
 name: Android Emulator (test)
 on:
+  repository_dispatch:
+    types: [run-video-batch]
   workflow_dispatch:
     inputs:
       mode:
@@ -31,8 +33,10 @@ jobs:
       DISPLAY: ":99"
       VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
       TEST_URL: ${{ inputs.url }}
-      MODE: ${{ inputs.mode }}
-      MINUTES: ${{ inputs.minutes }}
+      MODE: ${{ github.event_name == 'repository_dispatch' && 'engine' || inputs.mode }}
+      MINUTES: ${{ github.event_name == 'repository_dispatch' && '180' || inputs.minutes }}
+      BATCH_JSON: ${{ github.event_name == 'repository_dispatch' && toJSON(github.event.client_payload) || '' }}
+      CARTOON_REPO_TOKEN: ${{ secrets.CARTOON_REPO_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       # git রিপোর বাইরের ফোল্ডার থেকেও gh যেন রিপো চিনতে পারে
       GH_REPO: ${{ github.repository }}
@@ -48,7 +52,7 @@ jobs:
           [ ${#VNC_PASSWORD} -ge 12 ] || { echo "::error::VNC_PASSWORD secret অন্তত ১২ অক্ষরের দিন"; exit 1; }
       # সেভ না থাকলে রেকর্ড করা flow.json হারিয়ে যাবে
       - name: Check engine settings
-        if: inputs.mode == 'engine'
+        if: inputs.mode == 'engine' || github.event_name == 'repository_dispatch'
         run: |
           [ ${#SAVE_PASSWORD} -ge 20 ] || { echo "::error::engine mode-এ SAVE_PASSWORD secret (অন্তত ২০ অক্ষর) লাগবে"; exit 1; }
       - uses: actions/setup-python@v6
