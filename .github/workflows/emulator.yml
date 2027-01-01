@@ -37,6 +37,10 @@ jobs:
       # git রিপোর বাইরের ফোল্ডার থেকেও gh যেন রিপো চিনতে পারে
       GH_REPO: ${{ github.repository }}
       SAVE_PASSWORD: ${{ secrets.SAVE_PASSWORD }}
+      # Claude থেকে সংযোগ (ঐচ্ছিক)
+      ENGINE_KEY: ${{ secrets.ENGINE_KEY }}
+      NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
+      NGROK_DOMAIN: ${{ secrets.NGROK_DOMAIN }}
     steps:
       - uses: actions/checkout@v5
       - name: Check password

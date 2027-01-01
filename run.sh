@@ -62,8 +62,43 @@ ln -sf /usr/share/novnc/* /tmp/web/
 websockify --verbose --web /tmp/web 6080 localhost:5900 >/tmp/ws.log 2>&1 &
 # অটো ইঞ্জিন: ফোনের ডান পাশের টার্মিনালে চালানো হয়
 # লিংক দেওয়ার আগেই চালু করা, যাতে পেজের শেষ সময় আসল সময়ের সাথে মেলে
+# Claude থেকে সংযোগ (ঐচ্ছিক): ENGINE_KEY, NGROK_AUTHTOKEN, NGROK_DOMAIN তিনটি secret লাগে
+CLAUDE_LINK=
+if [ "$MODE" = engine ] && [ -n "$ENGINE_KEY$NGROK_AUTHTOKEN$NGROK_DOMAIN" ]; then
+  # ঠিকানাটি ইন্টারনেটে খোলা থাকে, তাই লম্বা key ছাড়া চালু হবে না
+  if [[ $ENGINE_KEY =~ ^[A-Za-z0-9_-]{32,}$ ]] && [ -n "$NGROK_AUTHTOKEN" ] && [ -n "$NGROK_DOMAIN" ]; then
+    CLAUDE_LINK=yes
+    # engine.sh এই ফাইল থেকে key পড়ে
+    KEY_DIR="${DATA_DIR:-$HOME/.android/avd/test.avd/engine}"
+    mkdir -p "$KEY_DIR"
+    printf '%s\n' "$ENGINE_KEY" > "$KEY_DIR/key"
+  else
+    echo "::warning::Claude সংযোগ বন্ধ: তিনটি secret লাগবে, ENGINE_KEY অন্তত ৩২ অক্ষর (A-Z a-z 0-9 _ -)"
+  fi
+fi
 if [ "$MODE" = engine ]; then
   bash engine.sh setup || echo "::warning::ইঞ্জিন চালু হয়নি"
+fi
+
+# ইঞ্জিনের MCP সার্ভারকে স্থায়ী ঠিকানায় খোলা
+start_claude_link() {
+  local host=${NGROK_DOMAIN#https://}
+  host=${host%%/*}
+  curl -fsSL https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz | tar -xz -C /tmp || return 1
+  # NGROK_AUTHTOKEN ngrok নিজেই environment থেকে পড়ে
+  /tmp/ngrok http --url="https://$host" 8000 --log=stdout >/tmp/ngrok.log 2>&1 &
+  NG=$!
+  # বাইরের ঠিকানা দিয়ে ইঞ্জিন সত্যিই উত্তর দিচ্ছে কি না
+  for _ in $(seq 30); do
+    curl -fs -o /dev/null --max-time 10 -H "Authorization: Bearer $ENGINE_KEY" "https://$host/api/v1/health" && return 0
+    kill -0 "$NG" 2>/dev/null || break
+    sleep 2
+  done
+  grep -o 'ERR_NGROK_[0-9]*' /tmp/ngrok.log | sort -u
+  return 1
+}
+if [ -n "$CLAUDE_LINK" ]; then
+  if start_claude_link; then echo "Claude সংযোগ চালু"; else echo "::warning::Claude সংযোগ চালু হয়নি"; fi
 fi
 
 # quick tunnel মাঝে মাঝে চালু হয় না, তাই তিনবার পর্যন্ত চেষ্টা
@@ -182,7 +217,8 @@ while [ "$(date +%s)" -lt "$END_AT" ] && ! grep -q "$STOP" /tmp/ws.log; do
   take_prompts
   sleep 3
 done
-# ফোন বন্ধের আগে ইঞ্জিন থামানো
+# ফোন বন্ধের আগে বাইরের সংযোগ ও ইঞ্জিন থামানো
+[ -z "${NG:-}" ] || kill "$NG" 2>/dev/null || true
 [ "$MODE" != engine ] || bash engine.sh stop || true
 # সেভ ছোট করতে সব app-এর cache মোছা (sign-in ও data থাকে)
 adb shell pm trim-caches 999G || true
