@@ -45,6 +45,17 @@ def signature(xml):
     return tuple((n.get("class"), n.get("text"), n.get("content-desc"), n.get("bounds"), n.get("enabled"),
                   n.get("checked"), n.get("selected")) for n in nodes(xml))
 
+def describe(xml, pattern):
+    """Why a wait failed and what was on screen, so a remote run can be diagnosed from the job's error."""
+    if not xml: return "screen could not be read"
+    spin, n = loading(xml), find(xml, pattern)
+    why = "no matching element" if n is None else "element is disabled" if n.get("enabled") == "false" else "element seen but never stable or in front"
+    labels = []
+    for e in nodes(xml):
+        t = re.sub(r"\S+@\S+", "<email>", " ".join((e.get("text") or e.get("content-desc") or "").split()))[:40]
+        if t and center(e) and t not in labels: labels.append(t)
+    return f"{why}{'; loading spinner on screen' if spin else ''}; on screen: {' | '.join(labels[:25]) or '(no text)'}"
+
 class Interaction:
     def __init__(self, adb, screen, alive=lambda: None, log=lambda *a: None, dialogs=None, ignore=(),
                  package="com.google.android.youtube", sleep=time.sleep, clock=time.monotonic):
@@ -66,9 +77,11 @@ class Interaction:
 
     def wait(self, pattern, opts, for_tap=False):
         o = {**DEFAULTS, **opts}; end = self.clock() + o["timeout"]; seen, count = None, 0
+        last = None
         while self.clock() < end:
             xml = self.read()
             if xml:
+                last = xml
                 busy = for_tap and not o.get("ignore_loading") and loading(xml)
                 n = None if busy else find(xml, pattern, usable=for_tap)
                 if n is not None:
@@ -83,7 +96,7 @@ class Interaction:
                     if close is not None:
                         self._tap(close); self.log("dialog", self.dialogs, "tapped", "")
             self.sleep(o["poll"])
-        raise RuntimeError(f"UI element not found or not ready: {pattern}")
+        raise RuntimeError(f"UI element not found or not ready: {pattern} ({describe(last, pattern)})")
 
     def tap(self, pattern, opts, before_tap=lambda: None):
         """One tap, then confirm the UI changed. A second tap only for actions marked idempotent."""

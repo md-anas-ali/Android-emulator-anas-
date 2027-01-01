@@ -98,3 +98,20 @@ def test_intervention_and_anomaly():
     for n in range(3): q("INSERT INTO events VALUES('j','FAILED',?, '')", n + 1)
     assert "failed" in anomaly.check(q)
     q("INSERT INTO state VALUES('anomaly_since','10')"); assert anomaly.check(q) is None
+
+def test_failed_wait_says_what_was_on_screen():
+    p = Phone(xml(node("Make a video"), node("someone@example.com"), node(cls="android.widget.ProgressBar")))
+    with pytest.raises(RuntimeError) as e: hand(p).tap("^Create video$", {"timeout": 3})
+    m = str(e.value)
+    assert "no matching element" in m and "spinner" in m and "Make a video" in m and "example.com" not in m
+
+def test_remote_control_refuses_unsafe_taps(tmp_path):
+    import remote
+    p = Phone(xml(node("Upload Short"), node("Public", bounds="[0,60][100,90]")))
+    with pytest.raises(ValueError): remote.tap(p.adb, p.screen, 50, 25)
+    p2 = Phone(xml(node("Go"), node("Verify it's you")))
+    with pytest.raises(Intervention): remote.tap(p2.adb, p2.screen, 50, 25)
+    assert p.taps == 0 and p2.taps == 0
+    ok = Phone(xml(node("Upload Short"), node("Private", bounds="[0,60][100,90]")))
+    remote.tap(ok.adb, ok.screen, 50, 25); assert ok.taps == 1
+    with pytest.raises(ValueError): remote.save_flow(tmp_path / "f.json", {"steps": []}, "1")

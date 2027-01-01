@@ -203,8 +203,8 @@ take_prompts() {
     # আগে জানানো যে প্রম্পট ফোনে পৌঁছেছে
     echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/got-$id.gif"
     result=no
-    [ "$MODE" != engine ] ||
-    bash engine.sh send "$text" </dev/null 2>&1 | grep '"job_id"' >/dev/null && result=ok
+    # manual মোডে ইঞ্জিন নেই, তাই সেখানে "ok" বলা যাবে না
+    if [ "$MODE" = engine ] && bash engine.sh send "$text" </dev/null 2>&1 | grep '"job_id"' >/dev/null; then result=ok; fi
     echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/$result-$id.gif"
   done < <(grep -o 'GET /gen-[A-Za-z0-9_=-]*' /tmp/ws.log | cut -d- -f2- || true)
 }

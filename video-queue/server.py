@@ -5,7 +5,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import urllib.parse
 import uvicorn
-from mcp.server.fastmcp import FastMCP, Context
+from mcp.server.fastmcp import FastMCP, Context, Image
+import remote
 from starlette.responses import JSONResponse as J, HTMLResponse, RedirectResponse
 from guard import Intervention, Transient, anomaly, api_audit, compat, device as env, intervention, ratelimit, retry as safe_retry, safety, ui
 
@@ -33,6 +34,7 @@ if not any(c["name"] == "next_at" for c in q("PRAGMA table_info(jobs)")): q("ALT
 q("CREATE TABLE IF NOT EXISTS ui_log(job TEXT, at REAL, action TEXT, target TEXT, result TEXT, error TEXT)")
 audit, limiter, human = api_audit.ApiAudit(q), ratelimit.RateLimiter(q), intervention.Handler(q)
 create_lock = threading.Lock()
+phone_lock, remote_at = threading.Lock(), [0.0]  # one hand on the phone at a time
 
 def remember(k, v): q("INSERT OR REPLACE INTO state VALUES(?,?)", k, str(v))
 
@@ -222,6 +224,10 @@ def hold(reason):
     remember("waiting_for", reason); return False
 
 def work_once():
+    if time.time() - remote_at[0] < 120: return False  # someone is driving the phone remotely
+    with phone_lock: return run_next()
+
+def run_next():
     if q("SELECT 1 FROM state WHERE k='paused' AND v='1'"): return False
     r = q("SELECT * FROM jobs WHERE status='QUEUED' AND COALESCE(next_at,0)<=? ORDER BY created LIMIT 1", time.time())
     if not r: return False
@@ -305,6 +311,49 @@ async def get_engine_health(ctx: Context) -> dict:
 async def get_worker_status(ctx: Context) -> dict: return await get_engine_health(ctx)
 @mcp.tool()
 async def get_emulator_status(ctx: Context) -> dict: return await get_engine_health(ctx)
+
+# ---- remote control (opt in) ----
+def on_phone(ctx, fn):
+    who(ctx)
+    if not phone_lock.acquire(blocking=False): raise ValueError("a job is using the phone; wait or cancel it")
+    try:
+        remote_at[0] = time.time()
+        try: return fn()
+        except Intervention as e:
+            human.raise_(e.kind, str(e)); raise
+    finally: phone_lock.release()
+
+if os.getenv("REMOTE_CONTROL") == "1":
+    @mcp.tool()
+    async def screen_read(ctx: Context):
+        """List what is on the phone screen, with tap coordinates."""
+        return await asyncio.to_thread(on_phone, ctx, lambda: remote.elements(screen()))
+    @mcp.tool()
+    async def screen_shot(ctx: Context):
+        """Picture of the phone screen."""
+        return Image(data=await asyncio.to_thread(on_phone, ctx, remote.screenshot), format="png")
+    @mcp.tool()
+    async def screen_tap(x: int, y: int, ctx: Context):
+        await asyncio.to_thread(on_phone, ctx, lambda: remote.tap(adb, screen, x, y)); return "tapped"
+    @mcp.tool()
+    async def screen_type(text: str, ctx: Context):
+        await asyncio.to_thread(on_phone, ctx, lambda: remote.type_text(adb, screen, text)); return "typed"
+    @mcp.tool()
+    async def screen_key(name: str, ctx: Context):
+        """back, enter, home, swipe_up or swipe_down."""
+        await asyncio.to_thread(on_phone, ctx, lambda: remote.key(adb, screen, name)); return "done"
+    @mcp.tool()
+    async def open_youtube(ctx: Context):
+        def go():
+            adb("shell", "am", "force-stop", compat.PKG); adb("shell", "monkey", "-p", compat.PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        await asyncio.to_thread(on_phone, ctx, go); return "opened"
+    @mcp.tool()
+    def get_flow(ctx: Context) -> dict:
+        who(ctx); return json.loads(FLOW.read_text())
+    @mcp.tool()
+    async def set_flow(flow: dict, ctx: Context):
+        """Replace flow.json; used by the next job without a restart."""
+        return await asyncio.to_thread(on_phone, ctx, lambda: remote.save_flow(FLOW, flow, compat.youtube_version(adb)))
 
 def route(path, method, fn):
     async def run(req):

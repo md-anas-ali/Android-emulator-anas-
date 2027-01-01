@@ -21,15 +21,21 @@
      "expect": "^AI playground$"
     },
     {
-     "tap": "^Create video$",
+     "tap": "^Create video$ || Describe your idea",
      "timeout": 60,
-     "expect": "Only use photos of others"
+     "expect": "Only use photos of others",
+     "ignore_loading": true
     }
    ]
   },
   {
    "status": "SUBMITTING_PROMPT",
    "actions": [
+    {
+     "tap": "^Describe your idea",
+     "expect": "Only use photos of others",
+     "ignore_loading": true
+    },
     {
      "type": "{prompt}"
     },
@@ -55,10 +61,27 @@
    "status": "PUBLISHING_PRIVATE",
    "actions": [
     {
+     "tap": "^Visibility",
+     "expect": "^Set visibility$",
+     "timeout": 60
+    },
+    {
+     "tap": "^Private",
+     "expect": "^Set visibility$"
+    },
+    {
+     "tap": "^(Back|Navigate up)$ || area:0,0.03,0.18,0.13",
+     "expect": "^Add details$"
+    },
+    {
      "see": "^Private$|Visibility.*Private"
     },
     {
-     "type": "{tag}"
+     "tap": "area:0.28,0.08,1,0.22 || ^Title$",
+     "expect": "^Add details$"
+    },
+    {
+     "type": " {tag}"
     },
     {
      "tap": "^Upload Short$",
