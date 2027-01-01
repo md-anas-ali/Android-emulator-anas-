@@ -208,7 +208,12 @@ take_prompts() {
     echo R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 | base64 -d > "/tmp/web/$result-$id.gif"
   done < <(grep -o 'GET /gen-[A-Za-z0-9_=-]*' /tmp/ws.log | cut -d- -f2- || true)
 }
-while [ "$(date +%s)" -lt "$END_AT" ] && ! grep -q "$STOP" /tmp/ws.log; do
+if [ "$MODE" = engine ] && [ -n "${BATCH_JSON:-}" ]; then
+  rm -f /tmp/batch_done
+  echo "Starting dispatched batch runner..."
+  python video-queue/batch_runner.py >>/tmp/batch.log 2>&1 &
+fi
+while [ "$(date +%s)" -lt "$END_AT" ] && ! grep -q "$STOP" /tmp/ws.log && [ ! -f /tmp/batch_done ]; do
   # টানেল মাঝপথে বন্ধ হলে নতুন লিংক
   if ! kill -0 "$CF" 2>/dev/null; then
     echo "::warning::টানেল বন্ধ হয়ে গিয়েছিল, নতুন লিংক বানানো হচ্ছে"
