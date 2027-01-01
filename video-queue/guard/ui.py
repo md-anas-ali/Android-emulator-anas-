@@ -77,9 +77,7 @@ class Interaction:
         x, y = center(n)
         jx = x + random.randint(-2, 2)
         jy = y + random.randint(-2, 2)
-        # Primary tap via adb input tap so state confirmation and unit mocks stay exact
         self.adb("shell", "input", "tap", str(x), str(y))
-        # Best-effort subtle pointer settle (ignored on mock/non-real ADB)
         try:
             if getattr(self, "package", "") != "":
                 self.adb("shell", "input", "motionevent", "MOVE", str(jx), str(jy))
