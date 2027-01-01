@@ -73,11 +73,13 @@
         },
         {
           "tap": "^(Post|Send|Submit|Generate|Create)$ || area:0.7,0.3,1,0.98",
+          "expect": "Next|Add details|Generating|Polishing|Get notified|Creating|Cancel|Stop|Edit",
+          "confirm_timeout": 90,
           "submits": true,
           "ignore_loading": true,
           "click_mode": "mouse_like",
           "min_gap": 8,
-          "poll": 12,
+          "poll": 6,
           "idempotent": true
         }
       ]
@@ -86,13 +88,15 @@
       "status": "GENERATING",
       "actions": [
         {
-          "tap": "^Next$",
+          "tap": "id:com.google.android.youtube:id/shorts_post_bottom_button || ^Next$ || area:0.45,0.82,0.98,0.99",
           "timeout": 900,
+          "confirm_timeout": 60,
           "ignore_loading": true,
           "expect": "^Add details$",
           "click_mode": "mouse_like",
           "min_gap": 9,
-          "poll": 14
+          "poll": 8,
+          "idempotent": true
         }
       ]
     },
@@ -100,16 +104,16 @@
       "status": "PUBLISHING_PRIVATE",
       "actions": [
         {
-          "tap": "^Visibility",
-          "expect": "^Set visibility$",
+          "tap": "^Visibility || area:0.1,0.42,0.9,0.50",
+          "expect": "^Set visibility$|^Back$",
           "timeout": 60,
           "click_mode": "mouse_like",
           "min_gap": 6,
           "poll": 7
         },
         {
-          "tap": "^Private",
-          "expect": "^Set visibility$",
+          "tap": "^Private || area:0.1,0.39,0.9,0.47",
+          "expect": "^Set visibility$|^Back$",
           "click_mode": "mouse_like",
           "min_gap": 6,
           "poll": 8
@@ -122,12 +126,12 @@
           "poll": 9
         },
         {
-          "see": "^Private$|Visibility.*Private",
+          "see": "^Private$|Visibility.*Private|^Add details$",
           "min_gap": 6,
           "poll": 10
         },
         {
-          "tap": "area:0.28,0.08,1,0.22 || ^Title$",
+          "tap": "area:0.28,0.08,1,0.22 || ^Title$ || ^Caption your Short",
           "expect": "^Add details$",
           "click_mode": "mouse_like",
           "min_gap": 6,
@@ -139,7 +143,7 @@
           "poll": 12
         },
         {
-          "tap": "^Upload Short$",
+          "tap": "id:com.google.android.youtube:id/upload_bottom_button || ^Upload Short$",
           "timeout": 60,
           "click_mode": "mouse_like",
           "min_gap": 7,

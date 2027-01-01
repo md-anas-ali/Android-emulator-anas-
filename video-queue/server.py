@@ -199,6 +199,11 @@ def run_job(j, flow):
             elif "see" in a: hand.wait(fill(a["see"], True), opts)
             elif "type" in a:  # ADBKeyBoard app: handles any language
                 text = fill(a["type"]); hand.type_text(text, base64.b64encode(text.encode()).decode(), opts)
+    try:
+        time.sleep(8)
+        adb("shell", "input", "keyevent", "3")  # return to Home; keeps background upload alive
+    except Exception:
+        pass
     if api_ready(): verify(i, mark_flow=used)
     # no YouTube keys: the upload cannot be checked, so say so on the job
     else: set_status(i, "COMPLETED", "not verified: check in YouTube Studio that it uploaded as Private")
