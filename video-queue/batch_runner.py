@@ -1,5 +1,5 @@
 """Run a dispatched batch of prompts (video-1..video-10), notify Repo 1 after each, and stop the Action when done."""
-import json, os, pathlib, time, urllib.error, urllib.request
+import json, os, pathlib, random, time, urllib.error, urllib.request
 
 PORT = os.getenv("PORT", "8000")
 API = f"http://127.0.0.1:{PORT}"
@@ -129,6 +129,10 @@ def main():
             "message": msg,
             "batch_done": idx == total,
         })
+        if idx < total:
+            gap = random.randint(81, 239)  # random gap within 4 minutes
+            print(f"Waiting {gap}s before starting next video...", flush=True)
+            time.sleep(gap)
 
     print(f"Batch {batch_id} finished! Signaling emulator Action to shut down.", flush=True)
     DONE_FILE.write_text("done")

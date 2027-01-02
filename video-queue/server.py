@@ -201,8 +201,9 @@ def run_job(j, flow):
             elif "type" in a:  # ADBKeyBoard app: handles any language
                 text = fill(a["type"]); hand.type_text(text, base64.b64encode(text.encode()).decode(), opts)
     try:
-        time.sleep(8)
-        adb("shell", "input", "keyevent", "3")  # return to Home; keeps background upload alive
+        time.sleep(60)
+        adb("shell", "am", "force-stop", pkg)
+        adb("shell", "input", "keyevent", "3")  # close YouTube and return to Home after upload window
     except Exception:
         pass
     if api_ready(): verify(i, mark_flow=used)
